@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#f97316">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MyPlanner">
+<title>MyPlanner – Your Personal Planner</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fff8f2;
+  --surface:#ffffff;
+  --surface2:#fff3ea;
+  --border:#fde0c8;
+  --accent:#f97316;
+  --accent-dark:#ea6c0a;
+  --accent2:#3b82f6;
+  --accent3:#22c55e;
+  --text:#1e1206;
+  --text2:#78614a;
+  --text3:#b89c84;
+  --nav-h:72px;
+  --danger:#ef4444;
+  --warn:#f59e0b;
+  --shadow:0 2px 16px rgba(249,115,22,.13);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Nunito',sans-serif;font-size:16px;background:var(--bg);color:var(--text);display:flex;flex-direction:column;max-width:430px;margin:0 auto;position:relative;overflow:hidden}
+
+/* ─── INSTALL POPUP ─── */
+#install-popup{
+  position:fixed;bottom:90px;left:50%;transform:translateX(-50%);
+  width:calc(100% - 32px);max-width:398px;
+  background:#fff;border:2px solid var(--accent);border-radius:20px;
+  padding:18px 18px 14px;z-index:9000;display:none;
+  box-shadow:0 8px 32px rgba(249,115,22,.25);
+  animation:popUp .3s ease;
+}
+#install-popup.show{display:block}
+@keyframes popUp{from{opacity:0;transform:translateX(-50%) translateY(20px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+.install-row{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.install-icon{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,var(--accent),#fb923c);display:flex;align-items:center;justify-content:center;font-size:1.6rem;flex-shrink:0}
+.install-title{font-family:'Syne',sans-serif;font-weight:800;font-size:1rem;color:var(--text)}
+.install-sub{font-size:.82rem;color:var(--text2);margin-top:2px}
+.install-btns{display:flex;gap:8px}
+.install-yes{flex:2;padding:11px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:.9rem;cursor:pointer}
+.install-no{flex:1;padding:11px;border-radius:12px;border:1.5px solid var(--border);background:transparent;color:var(--text2);font-family:'Nunito',sans-serif;font-size:.85rem;cursor:pointer}
+
+/* ─── AUTH ─── */
+#auth-screen{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1000;padding:32px 24px;overflow-y:auto}
+.auth-logo{font-family:'Syne',sans-serif;font-size:2.2rem;font-weight:800;letter-spacing:-1px;margin-bottom:6px;text-align:center}
+.auth-logo span{color:var(--accent)}
+.auth-sub{color:var(--text2);font-size:.95rem;margin-bottom:36px;text-align:center}
+.auth-tabs{display:flex;gap:4px;background:var(--surface2);border-radius:14px;padding:4px;margin-bottom:24px;width:100%;border:1.5px solid var(--border)}
+.auth-tab{flex:1;padding:11px;border:none;background:transparent;color:var(--text2);font-family:'Nunito',sans-serif;font-size:.95rem;font-weight:600;border-radius:10px;cursor:pointer;transition:.2s}
+.auth-tab.active{background:var(--accent);color:#fff;font-weight:700}
+.auth-form{width:100%;display:flex;flex-direction:column;gap:14px}
+.auth-form input{padding:15px 16px;border-radius:13px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-family:'Nunito',sans-serif;font-size:1rem;outline:none;transition:.2s}
+.auth-form input:focus{border-color:var(--accent)}
+.auth-btn{padding:15px;border-radius:13px;border:none;background:var(--accent);color:#fff;font-family:'Syne',sans-serif;font-size:1.05rem;font-weight:700;cursor:pointer;transition:.2s;margin-top:4px;box-shadow:var(--shadow)}
+.auth-btn:hover{background:var(--accent-dark)}
+.auth-err{color:var(--danger);font-size:.85rem;text-align:center;min-height:20px}
+.admin-note{margin-top:18px;font-size:.8rem;color:var(--text3);text-align:center}
+
+/* ─── APP SHELL ─── */
+#app{display:none;flex-direction:column;height:100vh;position:relative;z-index:1}
+#app.visible{display:flex}
+
+/* TOPBAR — logo centred */
+.topbar{
+  display:grid;grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  padding:14px 16px 12px;
+  border-bottom:2px solid var(--border);
+  background:var(--surface);
+  flex-shrink:0;
+  box-shadow:0 1px 8px rgba(249,115,22,.08);
+}
+.topbar-logo{
+  grid-column:2;
+  font-family:'Syne',sans-serif;font-weight:800;font-size:1.25rem;
+  color:var(--accent);text-align:center;letter-spacing:-.5px;
+}
+.topbar-right{grid-column:3;display:flex;justify-content:flex-end}
+.menu-btn{background:var(--surface2);border:1.5px solid var(--border);color:var(--text2);width:38px;height:38px;border-radius:11px;cursor:pointer;font-size:1.2rem;display:flex;align-items:center;justify-content:center}
+
+/* DROPDOWN */
+.dropdown{position:absolute;top:64px;right:16px;background:var(--surface);border:1.5px solid var(--border);border-radius:16px;overflow:hidden;z-index:200;display:none;min-width:190px;box-shadow:0 8px 32px rgba(249,115,22,.15)}
+.dropdown.open{display:block}
+.dropdown-item{display:flex;align-items:center;gap:11px;padding:14px 18px;font-size:.95rem;color:var(--text);cursor:pointer;border-bottom:1px solid var(--border);transition:.15s;font-weight:600}
+.dropdown-item:last-child{border-bottom:none}
+.dropdown-item:hover{background:var(--surface2)}
+.dropdown-item.danger{color:var(--danger)}
+
+.main{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:calc(var(--nav-h)+14px)}
+.main::-webkit-scrollbar{display:none}
+
+/* BOTTOM NAV */
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:var(--nav-h);background:var(--surface);border-top:2px solid var(--border);display:flex;align-items:center;justify-content:space-around;z-index:100;box-shadow:0 -2px 12px rgba(249,115,22,.08)}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;padding:8px 14px;border-radius:14px;transition:.2s;flex:1}
+.nav-item svg{width:24px;height:24px;stroke:var(--text3);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:.2s}
+.nav-item span{font-size:.72rem;color:var(--text3);font-weight:700;transition:.2s;letter-spacing:.2px}
+.nav-item.active svg{stroke:var(--accent)}
+.nav-item.active span{color:var(--accent)}
+
+/* PAGES */
+.page{display:none;padding:20px 18px 0}
+.page.active{display:block}
+.sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;margin-top:6px}
+.sec-title{font-family:'Syne',sans-serif;font-weight:800;font-size:1.35rem;color:var(--text)}
+.sec-sub{color:var(--text2);font-size:.88rem;margin-top:2px}
+.add-btn{display:flex;align-items:center;gap:6px;padding:10px 16px;border-radius:12px;background:var(--accent);color:#fff;border:none;font-family:'Nunito',sans-serif;font-size:.9rem;font-weight:700;cursor:pointer;transition:.2s;box-shadow:var(--shadow)}
+.add-btn:hover{background:var(--accent-dark)}
+
+/* CARDS */
+.card{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:16px;margin-bottom:13px;transition:.2s;box-shadow:0 1px 6px rgba(249,115,22,.06)}
+.card:hover{border-color:var(--accent);box-shadow:var(--shadow)}
+.card-row{display:flex;align-items:flex-start;gap:13px}
+.card-check{width:24px;height:24px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s;margin-top:2px;background:#fff}
+.card-check.done{background:var(--accent3);border-color:var(--accent3)}
+.card-check.done::after{content:'✓';color:#fff;font-size:.8rem;font-weight:800}
+.card-info{flex:1}
+.card-title{font-weight:700;font-size:1rem;line-height:1.4;color:var(--text)}
+.card-title.done{text-decoration:line-through;color:var(--text3)}
+.card-meta{display:flex;align-items:center;gap:7px;margin-top:7px;flex-wrap:wrap}
+.badge{padding:4px 10px;border-radius:8px;font-size:.78rem;font-weight:700}
+.badge-time{background:rgba(249,115,22,.12);color:var(--accent)}
+.badge-pri{background:rgba(59,130,246,.12);color:var(--accent2)}
+.badge-done{background:rgba(34,197,94,.12);color:var(--accent3)}
+.badge-pending{background:rgba(245,158,11,.12);color:var(--warn)}
+.card-actions{display:flex;gap:8px;margin-top:12px;border-top:1px solid var(--border);padding-top:12px}
+.act-btn{flex:1;padding:8px;border-radius:10px;border:none;font-size:.82rem;font-family:'Nunito',sans-serif;cursor:pointer;transition:.2s;font-weight:700}
+.act-edit{background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
+.act-delete{background:rgba(239,68,68,.08);color:var(--danger);border:1px solid rgba(239,68,68,.2)}
+
+/* PROGRESS */
+.progress-card{background:linear-gradient(135deg,var(--accent) 0%,#fb923c 100%);border-radius:22px;padding:22px;margin-bottom:16px;display:flex;align-items:center;gap:20px;box-shadow:0 4px 20px rgba(249,115,22,.35)}
+.ring-wrap{position:relative;flex-shrink:0}
+.ring-wrap svg{transform:rotate(-90deg)}
+.ring-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:1.15rem;color:#fff}
+.progress-info h3{font-family:'Syne',sans-serif;font-size:1.15rem;font-weight:800;color:#fff}
+.progress-info p{color:rgba(255,255,255,.8);font-size:.88rem;margin-top:4px}
+.stats-row{display:flex;gap:10px;margin-bottom:16px}
+.stat-box{flex:1;background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:14px;text-align:center;box-shadow:0 1px 6px rgba(249,115,22,.06)}
+.stat-num{font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:800;color:var(--accent)}
+.stat-label{font-size:.78rem;color:var(--text2);margin-top:3px;font-weight:600}
+
+/* WEEKLY */
+.week-days{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:16px}
+.week-days::-webkit-scrollbar{display:none}
+.day-pill{flex-shrink:0;text-align:center;padding:11px 14px;border-radius:14px;background:var(--surface);border:1.5px solid var(--border);cursor:pointer;transition:.2s;min-width:54px}
+.day-pill.active{background:var(--accent);border-color:var(--accent);box-shadow:var(--shadow)}
+.day-pill .day-name{font-size:.68rem;color:var(--text3);font-weight:700}
+.day-pill.active .day-name{color:rgba(255,255,255,.75)}
+.day-pill .day-num{font-family:'Syne',sans-serif;font-weight:800;font-size:1.05rem;color:var(--text)}
+.day-pill.active .day-num{color:#fff}
+
+/* YEARLY */
+.months-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.month-box{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:14px;text-align:center;cursor:pointer;transition:.2s}
+.month-box:hover,.month-box.has-plan{border-color:var(--accent);background:var(--surface2)}
+.month-box .m-name{font-family:'Syne',sans-serif;font-weight:800;font-size:.9rem;color:var(--text)}
+.month-box .m-count{font-size:.75rem;color:var(--text3);margin-top:4px;font-weight:600}
+
+/* RECORDS */
+.record-card{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:15px;margin-bottom:11px;display:flex;align-items:center;gap:14px;box-shadow:0 1px 5px rgba(249,115,22,.05)}
+.rec-icon{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0}
+.rec-title{font-weight:700;font-size:.95rem;color:var(--text)}
+.rec-date{font-size:.8rem;color:var(--text2);margin-top:3px;font-weight:600}
+
+/* ME PAGE */
+.profile-hero{text-align:center;padding:20px 0 22px}
+.avatar{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#fb923c);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:2.2rem;font-weight:800;color:#fff;overflow:hidden;cursor:pointer;position:relative;box-shadow:0 4px 18px rgba(249,115,22,.35);border:3px solid var(--accent)}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.avatar-edit-badge{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.45);font-size:.52rem;padding:4px;text-align:center;letter-spacing:.3px;color:#fff;font-weight:700}
+.profile-name{font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;color:var(--text)}
+.profile-email{color:var(--text2);font-size:.9rem;margin-top:5px;font-weight:600}
+.admin-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(249,115,22,.12);color:var(--accent);border:1.5px solid rgba(249,115,22,.3);border-radius:20px;padding:5px 14px;font-size:.8rem;font-weight:800;margin-top:10px}
+.settings-section{margin-top:6px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:15px 16px;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;margin-bottom:9px;cursor:pointer;transition:.2s;box-shadow:0 1px 4px rgba(249,115,22,.05)}
+.settings-row:hover{border-color:var(--accent);background:var(--surface2)}
+.settings-row .sr-left{display:flex;align-items:center;gap:13px}
+.settings-row .sr-icon{font-size:1.15rem}
+.settings-row .sr-label{font-size:.95rem;font-weight:700;color:var(--text)}
+.settings-row .sr-arrow{color:var(--text3);font-size:1.1rem}
+
+/* FULLSCREEN OVERLAYS */
+.fullscreen-overlay{position:fixed;inset:0;background:var(--bg);z-index:500;display:none;flex-direction:column;max-width:430px;margin:0 auto}
+.fullscreen-overlay.open{display:flex}
+.fs-header{padding:15px 18px;border-bottom:2px solid var(--border);display:flex;align-items:center;gap:13px;flex-shrink:0;background:var(--surface)}
+.fs-back{background:var(--surface2);border:1.5px solid var(--border);color:var(--text2);width:38px;height:38px;border-radius:11px;cursor:pointer;font-size:1.1rem;font-weight:700}
+.fs-title{font-family:'Syne',sans-serif;font-weight:800;font-size:1.15rem;color:var(--text)}
+.fs-body{flex:1;overflow-y:auto;padding:20px 18px}
+.fs-body::-webkit-scrollbar{display:none}
+
+/* SETTINGS INNER */
+.set-section-label{font-size:.82rem;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin:22px 0 9px;font-weight:800}
+.set-block{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px;margin-bottom:10px}
+.set-input{background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;padding:13px 15px;color:var(--text);font-family:'Nunito',sans-serif;font-size:1rem;outline:none;width:100%;margin-top:9px;transition:.2s;font-weight:600}
+.set-input:focus{border-color:var(--accent)}
+.set-btn{padding:13px 16px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:.9rem;cursor:pointer;margin-top:10px;width:100%;box-shadow:var(--shadow)}
+.set-select{background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;padding:13px 15px;color:var(--text);font-family:'Nunito',sans-serif;font-size:1rem;outline:none;width:100%;margin-top:9px;cursor:pointer;font-weight:600}
+.set-row{display:flex;align-items:center;justify-content:space-between;padding:15px 16px;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;margin-bottom:9px}
+
+/* PRIVACY */
+.privacy-section{margin-bottom:26px}
+.privacy-section h3{font-family:'Syne',sans-serif;font-weight:800;font-size:1.05rem;margin-bottom:9px;color:var(--accent)}
+.privacy-section p,.privacy-section li{font-size:.92rem;color:var(--text2);line-height:1.8;font-weight:500}
+.privacy-section ul{padding-left:20px}
+.privacy-section ul li{margin-bottom:5px}
+
+/* STORY */
+.story-preview{background:linear-gradient(135deg,#1e3a5f 0%,#0f2940 100%);border-radius:22px;padding:26px;margin-bottom:18px;min-height:210px;display:flex;flex-direction:column;justify-content:space-between;border:2px solid var(--accent)}
+.story-date{font-size:.78rem;color:rgba(255,255,255,.5);font-weight:600}
+.story-title{font-family:'Syne',sans-serif;font-size:1.35rem;font-weight:800;color:#fff;margin:8px 0 4px}
+.story-sub{font-size:.85rem;color:rgba(255,255,255,.65);font-weight:600}
+.story-tasks{margin-top:14px;display:flex;flex-direction:column;gap:7px}
+.story-task-item{font-size:.85rem;color:rgba(255,255,255,.85);display:flex;align-items:center;gap:9px;font-weight:600}
+.story-share-btn{padding:14px;border-radius:13px;border:none;background:var(--accent);color:#fff;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;width:100%;font-size:.95rem;box-shadow:var(--shadow)}
+
+/* ALARM BANNER */
+.alarm-banner{position:fixed;top:0;left:50%;transform:translateX(-50%);max-width:430px;width:100%;background:var(--accent);color:#fff;padding:15px 20px;z-index:9999;font-family:'Syne',sans-serif;font-weight:800;font-size:.9rem;display:none;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 4px 20px rgba(249,115,22,.4)}
+.alarm-banner.show{display:flex}
+.alarm-close{background:rgba(255,255,255,.25);border:none;border-radius:9px;padding:5px 12px;cursor:pointer;font-weight:800;font-size:.85rem;color:#fff;white-space:nowrap}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;display:none;align-items:flex-end;backdrop-filter:blur(3px)}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:26px 26px 0 0;padding:26px 20px 34px;width:100%;max-width:430px;margin:0 auto;border-top:2px solid var(--border);animation:slideUp .25s ease;max-height:90vh;overflow-y:auto}
+.modal::-webkit-scrollbar{display:none}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-handle{width:44px;height:5px;background:var(--border);border-radius:5px;margin:0 auto 22px}
+.modal-title{font-family:'Syne',sans-serif;font-weight:800;font-size:1.2rem;margin-bottom:18px;color:var(--text)}
+.modal label{display:block;font-size:.88rem;color:var(--text2);margin-bottom:7px;margin-top:15px;font-weight:700}
+.modal input,.modal textarea,.modal select{width:100%;padding:13px 15px;border-radius:13px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);font-family:'Nunito',sans-serif;font-size:1rem;outline:none;transition:.2s;font-weight:600}
+.modal input:focus,.modal textarea:focus,.modal select:focus{border-color:var(--accent)}
+.modal textarea{resize:none;height:88px}
+.modal-btns{display:flex;gap:10px;margin-top:22px}
+.modal-cancel{flex:1;padding:14px;border-radius:13px;border:1.5px solid var(--border);background:transparent;color:var(--text2);font-family:'Nunito',sans-serif;cursor:pointer;font-weight:700;font-size:.95rem}
+.modal-save{flex:2;padding:14px;border-radius:13px;border:none;background:var(--accent);color:#fff;font-family:'Syne',sans-serif;font-weight:800;cursor:pointer;font-size:.95rem;box-shadow:var(--shadow)}
+
+/* TOAST */
+.toast{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;border-radius:13px;padding:11px 20px;font-size:.9rem;font-weight:700;z-index:999;white-space:nowrap;opacity:0;transition:.3s;pointer-events:none}
+.toast.show{opacity:1}
+
+/* MISC */
+.empty{text-align:center;padding:52px 20px}
+.empty-icon{font-size:3rem;margin-bottom:13px;opacity:.4}
+.empty-text{color:var(--text2);font-size:.95rem;font-weight:600}
+.divider{height:1.5px;background:var(--border);margin:16px 0}
+input[type=time]::-webkit-calendar-picker-indicator{opacity:.6}
+
+/* TOGGLE */
+.toggle{position:relative;width:46px;height:26px}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:var(--border);border-radius:26px;cursor:pointer;transition:.3s}
+.toggle-slider::before{content:'';position:absolute;height:20px;width:20px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.toggle input:checked+.toggle-slider{background:var(--accent)}
+.toggle input:checked+.toggle-slider::before{transform:translateX(20px)}
+
+.spinner{width:22px;height:22px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+#avatar-file-input{display:none}
+.admin-header{padding:15px 18px;border-bottom:2px solid var(--border);display:flex;align-items:center;gap:13px;flex-shrink:0;background:var(--surface)}
+.admin-title{font-family:'Syne',sans-serif;font-weight:800;font-size:1.15rem;color:var(--text)}
+.admin-title span{color:var(--accent)}
+.admin-body{flex:1;overflow-y:auto;padding:20px 18px}
+.admin-body::-webkit-scrollbar{display:none}
+.admin-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+.admin-stat{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px}
+.admin-stat .as-num{font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;color:var(--accent)}
+.admin-stat .as-label{font-size:.8rem;color:var(--text2);margin-top:4px;font-weight:700}
+.admin-section-title{font-family:'Syne',sans-serif;font-weight:800;font-size:.9rem;margin-bottom:12px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+.user-row{display:flex;align-items:center;gap:13px;padding:12px 0;border-bottom:1px solid var(--border)}
+.user-av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#fb923c);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:.9rem;color:#fff;flex-shrink:0}
+.user-info{flex:1}
+.user-info .u-name{font-size:.9rem;font-weight:700;color:var(--text)}
+.user-info .u-joined{font-size:.78rem;color:var(--text2);font-weight:600}
+.user-role{font-size:.72rem;padding:3px 9px;border-radius:7px;font-weight:700}
+</style>
+</head>
+<body>
+
+<!-- INSTALL POPUP -->
+<div id="install-popup">
+  <div class="install-row">
+    <div class="install-icon">📅</div>
+    <div>
+      <div class="install-title" data-i18n="install_title">Install MyPlanner</div>
+      <div class="install-sub" data-i18n="install_sub">MyPlanner</div>
+    </div>
+  </div>
+  <div class="install-btns">
+    <button class="install-yes" onclick="doInstall()" data-i18n="install_yes">📲 Install Now</button>
+    <button class="install-no" onclick="dismissInstall()" data-i18n="install_no">Not now</button>
+  </div>
+</div>
+
+<!-- ALARM BANNER -->
+<div class="alarm-banner" id="alarm-banner">
+  <span id="alarm-msg">⏰ 10 min left for a task!</span>
+  <button class="alarm-close" onclick="dismissAlarm()" data-i18n="dismiss">Dismiss</button>
+</div>
+
+<!-- AUTH -->
+<div id="auth-screen">
+  <div class="auth-logo">My<span>Planner</span></div>
+  <p class="auth-sub" data-i18n="auth_sub">Your all-in-one productivity planner</p>
+  <div class="auth-tabs">
+    <button class="auth-tab active" onclick="switchAuthTab('login')" data-i18n="sign_in">Sign In</button>
+    <button class="auth-tab" onclick="switchAuthTab('signup')" data-i18n="create_account">Create Account</button>
+  </div>
+  <div class="auth-form">
+    <div id="signup-name-wrap" style="display:none"><input id="auth-name" type="text" data-i18n-ph="full_name" placeholder="Your full name"></div>
+    <input id="auth-email" type="email" data-i18n-ph="email" placeholder="Email address">
+    <input id="auth-password" type="password" data-i18n-ph="password" placeholder="Password">
+    <div class="auth-err" id="auth-err"></div>
+    <button class="auth-btn" id="auth-submit-btn" onclick="handleAuth()" data-i18n="sign_in">Sign In</button>
+  </div>
+  <p class="admin-note" data-i18n="admin_note">Feel Free to text admin on 0539133067.</p>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <div></div>
+    <div class="topbar-logo">MyPlanner</div>
+    <div class="topbar-right">
+      <div style="position:relative">
+        <button class="menu-btn" id="menu-btn" onclick="toggleDropdown()">⋯</button>
+        <div class="dropdown" id="main-dropdown">
+          <div class="dropdown-item" id="dd-admin" onclick="openAdmin()" style="display:none"><span>🛡️</span> <span data-i18n="admin_dash">Admin Dashboard</span></div>
+          <div class="dropdown-item" onclick="openSettingsPage()"><span>⚙️</span> <span data-i18n="settings">Settings</span></div>
+          <div class="dropdown-item" onclick="openPrivacyPage()"><span>🔒</span> <span data-i18n="privacy">Privacy</span></div>
+          <div class="dropdown-item" onclick="switchAccount()"><span>🔄</span> <span data-i18n="switch_account">Switch Account</span></div>
+          <div class="dropdown-item danger" onclick="logout()"><span>🚪</span> <span data-i18n="logout">Logout</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- HOME -->
+    <div class="page active" id="page-home">
+      <div class="progress-card">
+        <div class="ring-wrap">
+          <svg width="82" height="82" viewBox="0 0 82 82">
+            <circle cx="41" cy="41" r="33" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="8"/>
+            <circle id="progress-ring" cx="41" cy="41" r="33" fill="none" stroke="#fff" stroke-width="8" stroke-dasharray="207" stroke-dashoffset="207" stroke-linecap="round"/>
+          </svg>
+          <div class="ring-pct" id="ring-pct">0%</div>
+        </div>
+        <div class="progress-info">
+          <h3 data-i18n="today_progress">Today's Progress</h3>
+          <p id="progress-text">Loading…</p>
+          <p id="progress-date" style="font-size:.8rem;color:rgba(255,255,255,.6);margin-top:5px;font-weight:600"></p>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-box"><div class="stat-num" id="stat-total">0</div><div class="stat-label" data-i18n="total_today">Total Today</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:var(--accent3)" id="stat-done">0</div><div class="stat-label" data-i18n="completed">Completed</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:var(--warn)" id="stat-pending">0</div><div class="stat-label" data-i18n="pending">Pending</div></div>
+      </div>
+      <div class="sec-head">
+        <div><div class="sec-title" data-i18n="todays_tasks">Today's Tasks</div><div class="sec-sub" id="today-date-label"></div></div>
+        <button class="add-btn" onclick="openTaskModal()">+ <span data-i18n="add">Add</span></button>
+      </div>
+      <div id="home-tasks-list"></div>
+    </div>
+
+    <!-- TASKS -->
+    <div class="page" id="page-tasks">
+      <div class="sec-head">
+        <div><div class="sec-title" data-i18n="daily_tasks">Daily Tasks</div><div class="sec-sub" data-i18n="all_tasks_sub">All your tasks with full details</div></div>
+        <button class="add-btn" onclick="openTaskModal()">+ <span data-i18n="new">New</span></button>
+      </div>
+      <div id="all-tasks-list"></div>
+    </div>
+
+    <!-- YEARLY -->
+    <div class="page" id="page-yearly">
+      <div class="sec-head" style="margin-top:6px">
+        <div><div class="sec-title" data-i18n="yearly_plan">Yearly Plan</div><div class="sec-sub" id="yearly-year-label"></div></div>
+        <button class="add-btn" onclick="openYearlyModal()">+ <span data-i18n="add">Add</span></button>
+      </div>
+      <div class="months-grid" id="months-grid"></div>
+      <div id="yearly-items-list"></div>
+    </div>
+
+    <!-- MONTHLY -->
+    <div class="page" id="page-monthly">
+      <div class="sec-head" style="margin-top:6px">
+        <div><div class="sec-title">Monthly Plan</div><div class="sec-sub" id="monthly-year-label"></div></div>
+        <button class="add-btn" onclick="openMonthlyModal()">+ <span data-i18n="add">Add</span></button>
+      </div>
+      <div class="months-grid" id="monthly-grid"></div>
+      <div id="monthly-items-list"></div>
+    </div>
+
+    <!-- PLAN (Weekly) -->
+    <div class="page" id="page-plan">
+      <div class="sec-head">
+        <div><div class="sec-title" data-i18n="weekly_plan">Weekly Plan</div><div class="sec-sub" data-i18n="plan_day_by_day">Plan your week day by day</div></div>
+        <button class="add-btn" onclick="openWeeklyModal()">+ <span data-i18n="add">Add</span></button>
+      </div>
+      <div class="week-days" id="week-days-row"></div>
+      <div id="weekly-items-list"></div>
+    </div>
+
+    <!-- ME -->
+    <div class="page" id="page-me">
+      <div class="profile-hero">
+        <div class="avatar" id="me-avatar" onclick="triggerAvatarUpload()">
+          <span id="me-initials">?</span>
+          <div class="avatar-edit-badge" data-i18n="edit_photo">📷 Edit</div>
+        </div>
+        <input type="file" id="avatar-file-input" accept="image/*" onchange="handleAvatarChange(event)">
+        <div class="profile-name" id="me-name">Loading…</div>
+        <div class="profile-email" id="me-email"></div>
+        <div class="admin-badge" id="me-admin-badge" style="display:none">🛡️ Admin</div>
+      </div>
+      <div class="divider"></div>
+      <div class="settings-section">
+        <div class="settings-row" onclick="openEditProfilePage()">
+          <div class="sr-left"><span class="sr-icon"></span><span class="sr-label" data-i18n="edit_profile">Edit Profile</span></div>
+          <span class="sr-arrow">›</span>
+        </div>
+        <div class="settings-row" onclick="openDashboardPage()">
+          <div class="sr-left"><span class="sr-icon">📊</span><span class="sr-label" data-i18n="dashboard">Dashboard</span></div>
+          <span class="sr-arrow">›</span>
+        </div>
+        <div class="settings-row" onclick="openRecordsPage()">
+          <div class="sr-left"><span class="sr-icon">📋</span><span class="sr-label" data-i18n="my_records">My Records</span></div>
+          <span class="sr-arrow">›</span>
+        </div>
+        <div class="settings-row" id="me-admin-row" style="display:none" onclick="openAdmin()">
+          <div class="sr-left"><span class="sr-icon">🛡️</span><span class="sr-label" data-i18n="admin_dash">Admin Dashboard</span></div>
+          <span class="sr-arrow">›</span>
+        </div>
+        <div class="settings-row" onclick="openSettingsPage()">
+          <div class="sr-left"><span class="sr-icon">⚙️</span><span class="sr-label" data-i18n="settings">Settings</span></div>
+          <span class="sr-arrow">›</span>
+        </div>
+        <div class="settings-row" onclick="openPrivacyPage()">
+          <div class="sr-left"><span class="sr-icon">🔒</span><span class="sr-label" data-i18n="privacy">Privacy Policy</span></div>
+          <span class="sr-arrow">›</span>
+        </div>
+        <div class="settings-row" onclick="openStoryPage()">
+          <div class="sr-left"><span class="sr-icon">📸</span><span class="sr-label" data-i18n="share_plan">Share Daily Plan</span></div>
+          <span class="sr-arrow">›</span>
+        </div>
+        <div class="settings-row" onclick="logout()" style="border-color:rgba(239,68,68,.3)">
+          <div class="sr-left"><span class="sr-icon">🚪</span><span class="sr-label" style="color:var(--danger)" data-i18n="sign_out">Sign Out</span></div>
+          <span class="sr-arrow" style="color:var(--danger)">›</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="nav">
+    <div class="nav-item active" id="nav-home" onclick="goPage('home')">
+      <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg>
+      <span data-i18n="nav_home">Home</span>
+    </div>
+    <div class="nav-item" id="nav-tasks" onclick="goPage('tasks')">
+      <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+      <span data-i18n="nav_tasks">Tasks</span>
+    </div>
+    <div class="nav-item" id="nav-monthly" onclick="goPage('monthly')">
+      <svg viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+      <span>Monthly</span>
+    </div>
+    <div class="nav-item" id="nav-yearly" onclick="goPage('yearly')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span data-i18n="nav_yearly">Yearly</span>
+    </div>
+    <div class="nav-item" id="nav-plan" onclick="goPage('plan')">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>
+      <span data-i18n="nav_plan">Plan</span>
+    </div>
+    <div class="nav-item" id="nav-me" onclick="goPage('me')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      <span data-i18n="nav_me">Me</span>
+    </div>
+  </nav>
+</div>
+
+<!-- ADMIN OVERLAY -->
+<div id="admin-overlay" class="fullscreen-overlay">
+  <div class="admin-header">
+    <button class="fs-back" onclick="closeAdmin()">←</button>
+    <div class="admin-title">Admin <span data-i18n="dashboard">Dashboard</span></div>
+  </div>
+  <div class="admin-body">
+    <div class="admin-stats">
+      <div class="admin-stat"><div class="as-num" id="adm-users">–</div><div class="as-label" data-i18n="total_users">Total Users</div></div>
+      <div class="admin-stat"><div class="as-num" id="adm-tasks">–</div><div class="as-label" data-i18n="total_tasks">Total Tasks</div></div>
+      <div class="admin-stat"><div class="as-num" id="adm-done">–</div><div class="as-label" data-i18n="completed_tasks">Completed Tasks</div></div>
+      <div class="admin-stat"><div class="as-num" id="adm-plans">–</div><div class="as-label" data-i18n="weekly_plans">Weekly Plans</div></div>
+    </div>
+    <div class="admin-section-title" data-i18n="registered_users">Registered Users</div>
+    <div id="admin-users-list"><div class="empty"><div class="empty-icon">👥</div></div></div>
+    <div class="admin-section-title" style="margin-top:20px" data-i18n="recent_tasks">Recent Tasks (All Users)</div>
+    <div id="admin-tasks-list"></div>
+  </div>
+</div>
+
+<!-- DASHBOARD OVERLAY (for all users) -->
+<div id="dashboard-overlay" class="fullscreen-overlay">
+  <div class="fs-header">
+    <button class="fs-back" onclick="closeDashboardPage()">←</button>
+    <div class="fs-title" data-i18n="dashboard">Dashboard</div>
+  </div>
+  <div class="fs-body">
+    <div class="admin-stats" id="dash-stats">
+      <div class="admin-stat"><div class="as-num" id="dash-total">–</div><div class="as-label" data-i18n="total_tasks">Total Tasks</div></div>
+      <div class="admin-stat"><div class="as-num" id="dash-done">–</div><div class="as-label" data-i18n="completed">Completed</div></div>
+      <div class="admin-stat"><div class="as-num" id="dash-pending">–</div><div class="as-label" data-i18n="pending">Pending</div></div>
+      <div class="admin-stat"><div class="as-num" id="dash-goals">–</div><div class="as-label" data-i18n="yearly_goals">Yearly Goals</div></div>
+    </div>
+    <div class="admin-section-title" data-i18n="recent_completed">Recently Completed</div>
+    <div id="dash-recent-list"></div>
+    <div class="admin-section-title" style="margin-top:20px" data-i18n="upcoming_tasks">Upcoming Tasks</div>
+    <div id="dash-upcoming-list"></div>
+  </div>
+</div>
+
+<!-- EDIT PROFILE OVERLAY -->
+<div id="edit-profile-overlay" class="fullscreen-overlay">
+  <div class="fs-header">
+    <button class="fs-back" onclick="closeEditProfilePage()">←</button>
+    <div class="fs-title" data-i18n="edit_profile">Edit Profile</div>
+  </div>
+  <div class="fs-body">
+    <div style="text-align:center;margin-bottom:24px">
+      <div id="ep-avatar" onclick="triggerAvatarUpload()" style="width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#fb923c);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;color:#fff;overflow:hidden;cursor:pointer;border:3px solid var(--accent);position:relative">
+        <span id="ep-initials">?</span>
+        <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.4);font-size:.52rem;padding:4px;text-align:center;color:#fff;font-weight:700" data-i18n="edit_photo">📷 Edit</div>
+      </div>
+      <button class="set-btn" style="width:auto;padding:9px 20px;margin-top:0" onclick="triggerAvatarUpload()" data-i18n="change_photo">Change Photo</button>
+    </div>
+    <div class="set-section-label" data-i18n="full_name">Full Name</div>
+    <div class="set-block">
+      <input class="set-input" type="text" id="ep-name" placeholder="Your full name" style="margin-top:0">
+      <button class="set-btn" onclick="saveProfileName()" data-i18n="save_name">Save Name</button>
+    </div>
+    <div class="set-section-label" data-i18n="bio">Bio / About</div>
+    <div class="set-block">
+      <textarea class="set-input" id="ep-bio" placeholder="Tell something about yourself…" style="margin-top:0;height:80px;resize:none"></textarea>
+      <button class="set-btn" onclick="saveProfileBio()" data-i18n="save_bio">Save Bio</button>
+    </div>
+    <div class="set-section-label" data-i18n="change_password">Change Password</div>
+    <div class="set-block">
+      <input class="set-input" type="password" id="ep-new-pw" placeholder="New password (min 6 chars)" style="margin-top:0">
+      <input class="set-input" type="password" id="ep-confirm-pw" placeholder="Confirm new password">
+      <button class="set-btn" onclick="changePassword()" data-i18n="update_password">Update Password</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS OVERLAY -->
+<div id="settings-overlay" class="fullscreen-overlay">
+  <div class="fs-header">
+    <button class="fs-back" onclick="closeSettingsPage()">←</button>
+    <div class="fs-title" data-i18n="settings">Settings</div>
+  </div>
+  <div class="fs-body">
+    <div class="set-section-label" data-i18n="account">Account</div>
+    <div class="set-block">
+      <div style="font-size:.95rem;font-weight:700;margin-bottom:4px" id="set-name-display"></div>
+      <div style="font-size:.88rem;color:var(--text2);font-weight:600" id="set-email-display"></div>
+    </div>
+    <div class="set-section-label" data-i18n="add_switch_account">Add / Switch Account</div>
+    <div class="set-block">
+      <p style="font-size:.88rem;color:var(--text2);margin-bottom:10px;font-weight:600" data-i18n="switch_desc">Sign out and sign in with a different account or create a new one.</p>
+      <button class="set-btn" style="background:var(--surface2);color:var(--text);border:1.5px solid var(--border);box-shadow:none" onclick="switchAccount()" data-i18n="switch_add">Switch / Add Account</button>
+    </div>
+    <div class="set-section-label" data-i18n="language">Preferred Language</div>
+    <div class="set-block">
+      <select class="set-select" id="set-language" onchange="applyLanguage(this.value)">
+        <option value="en">🇬🇧 English</option>
+        <option value="fr">🇫🇷 Français</option>
+        <option value="es">🇪🇸 Español</option>
+        <option value="ar">🇸🇦 العربية</option>
+        <option value="pt">🇧🇷 Português</option>
+        <option value="de">🇩🇪 Deutsch</option>
+        <option value="zh">🇨🇳 中文</option>
+        <option value="hi">🇮🇳 हिंदी</option>
+        <option value="tw">🇬🇭 Twi</option>
+      </select>
+    </div>
+    <div class="set-section-label" data-i18n="alarm_notif">Alarm / Notifications</div>
+    <div class="set-row">
+      <div style="display:flex;align-items:center;gap:11px;font-size:.95rem;font-weight:700"><span>⏰</span> <span data-i18n="alarm_label">1-min task reminders</span></div>
+      <label class="toggle"><input type="checkbox" id="toggle-alarm" checked onchange="saveAlarmPref()"><span class="toggle-slider"></span></label>
+    </div>
+    <div class="set-section-label" data-i18n="share_app_label">Share App with Friends</div>
+    <div class="set-block">
+      <p style="font-size:.88rem;color:var(--text2);margin-bottom:10px;font-weight:600" data-i18n="share_desc">Invite your friends to use MyPlanner</p>
+      <button class="set-btn" onclick="shareApp()" data-i18n="share_link">📤 Share MyPlanner Link</button>
+    </div>
+    <div class="set-section-label" data-i18n="profile_picture">Profile Picture</div>
+    <div class="set-block" style="text-align:center">
+      <div id="settings-avatar-preview" style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#fb923c);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:800;color:#fff;overflow:hidden"></div>
+      <button class="set-btn" onclick="triggerAvatarUpload()" data-i18n="change_photo">📷 Change Profile Picture</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECORDS OVERLAY -->
+<div id="records-overlay" class="fullscreen-overlay">
+  <div class="fs-header">
+    <button class="fs-back" onclick="closeRecordsPage()">←</button>
+    <div class="fs-title" data-i18n="my_records">My Records</div>
+  </div>
+  <div class="fs-body">
+    <div style="display:flex;gap:9px;margin-bottom:18px">
+      <button id="rec-tab-done" onclick="switchRecordTab('done')" style="flex:1;padding:10px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-family:'Nunito',sans-serif;font-size:.88rem;font-weight:700;cursor:pointer;box-shadow:var(--shadow)" data-i18n="completed_tab">✅ Completed</button>
+      <button id="rec-tab-all" onclick="switchRecordTab('all')" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid var(--border);background:transparent;color:var(--text2);font-family:'Nunito',sans-serif;font-size:.88rem;font-weight:700;cursor:pointer" data-i18n="all_tasks_tab">📋 All Tasks</button>
+    </div>
+    <div id="records-list"></div>
+  </div>
+</div>
+
+<!-- PRIVACY OVERLAY -->
+<div id="privacy-overlay" class="fullscreen-overlay">
+  <div class="fs-header">
+    <button class="fs-back" onclick="closePrivacyPage()">←</button>
+    <div class="fs-title" data-i18n="privacy_title">Privacy & Policy</div>
+  </div>
+  <div class="fs-body">
+    <div class="privacy-section"><h3>1. Introduction</h3><p>MyPlanner is a personal productivity platform designed to help users manage daily tasks, weekly plans, yearly goals, and personal records. We respect your privacy and are committed to protecting your personal information.</p></div>
+    <div class="privacy-section"><h3>2. Information We Collect</h3><p>We may collect the following types of information:</p><ul><li>Email address and login details</li><li>Tasks, plans, and records you create</li><li>Usage data (how you interact with the app)</li><li>Device information (browser type, device type)</li></ul><p style="margin-top:8px">We do not collect sensitive personal data unless you voluntarily enter it inside your notes or tasks.</p></div>
+    <div class="privacy-section"><h3>3. How We Use Your Information</h3><p>We use your data to:</p><ul><li>Provide and maintain the app</li><li>Store your tasks and plans</li><li>Improve user experience</li><li>Ensure account security</li><li>Enable admin functionality (if applicable)</li></ul></div>
+    <div class="privacy-section"><h3>4. User Control</h3><p>You have the right to:</p><ul><li>Update your data</li><li>Delete your account</li><li>Request data removal</li><li>Log out at any time</li></ul></div>
+    <div class="privacy-section"><h3>5. Data Security</h3><p>Your data is stored securely using Supabase infrastructure. All data is encrypted in transit. Only you can access your personal tasks and plans. Admin access is limited to platform oversight only.</p></div>
+    <div class="privacy-section"><h3>6. Contact</h3><p>If you have any questions about this privacy policy, please contact the app administrator through your account settings.</p></div>
+  </div>
+</div>
+
+<!-- STORY OVERLAY -->
+<div id="story-overlay" class="fullscreen-overlay">
+  <div class="fs-header">
+    <button class="fs-back" onclick="closeStoryPage()">←</button>
+    <div class="fs-title" data-i18n="share_plan">Share Daily Plan</div>
+  </div>
+  <div class="fs-body">
+    <p style="font-size:.92rem;color:var(--text2);margin-bottom:16px;font-weight:600" data-i18n="story_desc">Your daily plan as a shareable story card.</p>
+    <div class="story-preview">
+      <div>
+        <div class="story-date" id="story-card-date"></div>
+        <div class="story-title" id="story-card-name"></div>
+        <div class="story-sub" id="story-card-count"></div>
+      </div>
+      <div class="story-tasks" id="story-card-tasks"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
+        <div style="font-size:.72rem;color:rgba(255,255,255,.4);font-weight:600">MyPlanner · myplanner.app</div>
+        <div style="font-size:1.3rem"></div>
+      </div>
+    </div>
+    <button class="story-share-btn" onclick="shareStory()" data-i18n="share_this">📤 Share This Plan</button>
+    <button class="story-share-btn" style="margin-top:9px;background:var(--surface2);color:var(--text);border:1.5px solid var(--border);box-shadow:none" onclick="copyStoryText()" data-i18n="copy_text">📋 Copy as Text</button>
+  </div>
+</div>
+
+<!-- TASK MODAL -->
+<div class="modal-overlay" id="task-modal-overlay">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="task-modal-title" data-i18n="new_task">New Daily Task</div>
+    <label for="t-name" data-i18n="task_name">Task Name *</label>
+    <input id="t-name" type="text" data-i18n-ph="task_name_ph" placeholder="What do you need to do?">
+    <label for="t-desc" data-i18n="description">Description</label>
+    <textarea id="t-desc" data-i18n-ph="description_ph" placeholder="More details…"></textarea>
+    <label for="t-time" data-i18n="finish_time">Target Finish Time</label>
+    <input id="t-time" type="time">
+    <label for="t-pri" data-i18n="priority">Priority</label>
+    <select id="t-pri">
+      <option value="low">🟢 Low</option>
+      <option value="medium" selected>🟡 Medium</option>
+      <option value="high">🔴 High</option>
+    </select>
+    <label for="t-approach" data-i18n="approach">How I want to approach it</label>
+    <textarea id="t-approach" data-i18n-ph="approach_ph" placeholder="My plan / strategy for this task…"></textarea>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeTaskModal()" data-i18n="cancel">Cancel</button>
+      <button class="modal-save" onclick="saveTask()" data-i18n="save_task">Save Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- WEEKLY MODAL -->
+<div class="modal-overlay" id="weekly-modal-overlay">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" data-i18n="weekly_item">Weekly Plan Item</div>
+    <label data-i18n="day">Day</label>
+    <select id="w-day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select>
+    <label data-i18n="plan_title">Plan Title *</label>
+    <input id="w-title" type="text" data-i18n-ph="plan_title_ph" placeholder="What's the plan?">
+    <label data-i18n="notes">Notes</label>
+    <textarea id="w-notes" data-i18n-ph="notes_ph" placeholder="Details, goals…"></textarea>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeWeeklyModal()" data-i18n="cancel">Cancel</button>
+      <button class="modal-save" onclick="saveWeekly()" data-i18n="save_plan">Save Plan</button>
+    </div>
+  </div>
+</div>
+
+<!-- YEARLY MODAL -->
+<div class="modal-overlay" id="yearly-modal-overlay">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" data-i18n="yearly_goal">Yearly Goal / Plan</div>
+    <label data-i18n="month">Month</label>
+    <select id="y-month"><option>January</option><option>February</option><option>March</option><option>April</option><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select>
+    <label data-i18n="goal_title">Goal / Plan Title *</label>
+    <input id="y-title" type="text" data-i18n-ph="goal_title_ph" placeholder="e.g. Launch website, Learn Spanish…">
+    <label data-i18n="details">Details</label>
+    <textarea id="y-notes" data-i18n-ph="details_ph" placeholder="What do you want to achieve?"></textarea>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeYearlyModal()" data-i18n="cancel">Cancel</button>
+      <button class="modal-save" onclick="saveYearly()" data-i18n="save_goal">Save Goal</button>
+    </div>
+  </div>
+</div>
+
+<!-- MONTHLY MODAL -->
+<div class="modal-overlay" id="monthly-modal-overlay">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Monthly Plan</div>
+    <label data-i18n="plan_title">Plan Title *</label>
+    <input id="m-title" type="text" placeholder="What's your monthly goal?">
+    <label data-i18n="notes">Notes</label>
+    <textarea id="m-notes" placeholder="Details, goals…"></textarea>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeMonthlyModal()" data-i18n="cancel">Cancel</button>
+      <button class="modal-save" onclick="saveMonthly()" data-i18n="save_plan">Save Plan</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════ SUPABASE ══════════════
+const SUPABASE_URL='https://kkjivnzsedxfalrqxovb.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtraml2bnpzZWR4ZmFscnF4b3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY3Njg0NDEsImV4cCI6MjA5MjM0NDQ0MX0.g2YF1NTZz_5U2e4dYGbXL0R_xDuU1vLqQx8QbkyWWCQ';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
+  auth:{storage:{getItem:(key)=>{try{return sessionStorage.getItem(key);}catch(e){return null;}},setItem:(key,val)=>{try{sessionStorage.setItem(key,val);}catch(e){}},removeItem:(key)=>{try{sessionStorage.removeItem(key);}catch(e){}}}}
+});
+
+// ══════════════ STATE ══════════════
+let currentUser=null,isAdmin=false,currentPage='home';
+let editingTaskId=null,selectedDay='',selectedMonth='',allTasks=[];
+let alarmIntervalId=null,firedAlarms=new Set(),recordTab='done';
+let avatarDataUrl=null,deferredInstallPrompt=null;
+const ADMIN_EMAIL='nmabaalfred7@gmail.com'; // ← change to your email
+
+// ══════════════ TRANSLATIONS ══════════════
+const T={
+  en:{
+    auth_sub:'Your all-in-one productivity planner',sign_in:'Sign In',create_account:'Create Account',
+    full_name:'Full Name',email:'Email address',password:'Password',admin_note:'Admin access is granted to designated accounts only.',
+    today_progress:"Today's Progress",total_today:'Total Today',completed:'Completed',pending:'Pending',
+    todays_tasks:"Today's Tasks",daily_tasks:'Daily Tasks',all_tasks_sub:'All your tasks with full details',
+    yearly_plan:'Yearly Plan',weekly_plan:'Weekly Plan',plan_day_by_day:'Plan your week day by day',
+    nav_home:'Home',nav_tasks:'Tasks',nav_yearly:'Yearly',nav_plan:'Plan',nav_me:'Me',
+    settings:'Settings',privacy:'Privacy',switch_account:'Switch Account',logout:'Logout',
+    admin_dash:'Admin Dashboard',dashboard:'Dashboard',my_records:'My Records',edit_profile:'Edit Profile',
+    share_plan:'Share Daily Plan',sign_out:'Sign Out',edit_photo:'📷 Edit',
+    new_task:'New Daily Task',task_name:'Task Name *',task_name_ph:'What do you need to do?',
+    description:'Description',description_ph:'More details…',finish_time:'Target Finish Time',
+    priority:'Priority',approach:'How I want to approach it',approach_ph:'My plan / strategy for this task…',
+    cancel:'Cancel',save_task:'Save Task',add:'Add',new:'New',
+    weekly_item:'Weekly Plan Item',day:'Day',plan_title:'Plan Title *',plan_title_ph:"What's the plan?",
+    notes:'Notes',notes_ph:'Details, goals…',save_plan:'Save Plan',
+    yearly_goal:'Yearly Goal / Plan',month:'Month',goal_title:'Goal / Plan Title *',
+    goal_title_ph:'e.g. Launch website, Learn Spanish…',details:'Details',details_ph:'What do you want to achieve?',save_goal:'Save Goal',
+    account:'Account',add_switch_account:'Add / Switch Account',switch_desc:'Sign out and sign in with a different account or create a new one.',
+    switch_add:'Switch / Add Account',language:'Preferred Language',alarm_notif:'Alarm / Notifications',
+    alarm_label:'1-min task reminders',share_app_label:'Share App with Friends',share_desc:'Invite your friends to use MyPlanner',
+    share_link:'📤 Share MyPlanner Link',profile_picture:'Profile Picture',change_photo:'Change Photo',
+    save_name:'Save Name',save_bio:'Save Bio',bio:'Bio / About',change_password:'Change Password',update_password:'Update Password',
+    my_records:'My Records',completed_tab:'✅ Completed',all_tasks_tab:'📋 All Tasks',
+    privacy_title:'Privacy & Policy',story_desc:'Your daily plan as a shareable story card.',
+    share_this:'📤 Share This Plan',copy_text:'📋 Copy as Text',
+    total_users:'Total Users',total_tasks:'Total Tasks',completed_tasks:'Completed Tasks',weekly_plans:'Weekly Plans',
+    registered_users:'Registered Users',recent_tasks:'Recent Tasks (All Users)',
+    yearly_goals:'Yearly Goals',recent_completed:'Recently Completed',upcoming_tasks:'Upcoming Tasks',
+    install_title:'Install MyPlanner',install_sub:'Add to your home screen for offline use',
+    install_yes:'📲 Install Now',install_no:'Not now',dismiss:'Dismiss',
+    no_tasks:'No tasks yet. Tap + to add one!',no_plans:'No plans yet. Add one!',no_goals:'No goals yet.',
+    no_records:'No completed tasks yet. Keep going!',delete_confirm:'Delete this task?',
+    task_deleted:'Task deleted',task_added:'Task added ✓',task_updated:'Task updated ✓',
+    plan_saved:'Plan saved ✓',goal_saved:'Goal saved ✓',deleted:'Deleted',
+    name_required:'Task name is required',title_required:'Title required',
+    pw_short:'Password must be at least 6 characters',pw_mismatch:'Passwords do not match',
+    pw_updated:'Password updated successfully ✓',name_updated:'Name updated ✓',bio_saved:'Bio saved ✓',
+    lang_saved:'Language saved ✓',alarm_on:'Alarms enabled 🔔',alarm_off:'Alarms disabled',
+    link_copied:'Link copied! Share with friends 📤',photo_updated:'Profile picture updated ✓',
+    planning_for:'Planning for',show_all:'Show all',
+  },
+  fr:{
+    auth_sub:'Votre planificateur tout-en-un',sign_in:'Se connecter',create_account:'Créer un compte',
+    full_name:'Nom complet',email:'Adresse email',password:'Mot de passe',admin_note:"L'accès admin est réservé aux comptes désignés.",
+    today_progress:"Progrès d'aujourd'hui",total_today:"Total aujourd'hui",completed:'Terminé',pending:'En attente',
+    todays_tasks:"Tâches d'aujourd'hui",daily_tasks:'Tâches quotidiennes',all_tasks_sub:'Toutes vos tâches en détail',
+    yearly_plan:'Plan annuel',weekly_plan:'Plan hebdomadaire',plan_day_by_day:'Planifiez votre semaine jour par jour',
+    nav_home:'Accueil',nav_tasks:'Tâches',nav_yearly:'Annuel',nav_plan:'Plan',nav_me:'Moi',
+    settings:'Paramètres',privacy:'Confidentialité',switch_account:'Changer de compte',logout:'Déconnexion',
+    admin_dash:'Tableau de bord admin',dashboard:'Tableau de bord',my_records:'Mes dossiers',edit_profile:'Modifier le profil',
+    share_plan:'Partager le plan',sign_out:'Se déconnecter',edit_photo:'📷 Modifier',
+    new_task:'Nouvelle tâche',task_name:'Nom de la tâche *',task_name_ph:'Que devez-vous faire?',
+    description:'Description',description_ph:'Plus de détails…',finish_time:'Heure de fin cible',
+    priority:'Priorité',approach:'Comment je veux m\'y prendre',approach_ph:'Mon plan pour cette tâche…',
+    cancel:'Annuler',save_task:'Sauvegarder',add:'Ajouter',new:'Nouveau',
+    weekly_item:'Élément hebdomadaire',day:'Jour',plan_title:'Titre du plan *',plan_title_ph:"Quel est le plan?",
+    notes:'Notes',notes_ph:'Détails, objectifs…',save_plan:'Sauvegarder',
+    yearly_goal:'Objectif annuel',month:'Mois',goal_title:'Titre de l\'objectif *',
+    goal_title_ph:'ex. Lancer un site, Apprendre l\'espagnol…',details:'Détails',details_ph:'Que voulez-vous accomplir?',save_goal:'Sauvegarder',
+    account:'Compte',add_switch_account:'Ajouter / Changer de compte',switch_desc:'Déconnectez-vous et connectez-vous avec un autre compte.',
+    switch_add:'Changer / Ajouter un compte',language:'Langue préférée',alarm_notif:'Alarme / Notifications',
+    alarm_label:'Rappels à 1 minute',share_app_label:"Partager l'application",share_desc:'Invitez vos amis à utiliser MyPlanner',
+    share_link:'📤 Partager MyPlanner',profile_picture:'Photo de profil',change_photo:'Changer la photo',
+    save_name:'Sauvegarder le nom',save_bio:'Sauvegarder la bio',bio:'Bio / À propos',change_password:'Changer le mot de passe',update_password:'Mettre à jour',
+    my_records:'Mes dossiers',completed_tab:'✅ Terminés',all_tasks_tab:'📋 Toutes les tâches',
+    privacy_title:'Confidentialité',story_desc:'Votre plan journalier sous forme de carte.',
+    share_this:'📤 Partager ce plan',copy_text:'📋 Copier en texte',
+    total_users:'Total utilisateurs',total_tasks:'Total tâches',completed_tasks:'Tâches terminées',weekly_plans:'Plans hebdomadaires',
+    registered_users:'Utilisateurs enregistrés',recent_tasks:'Tâches récentes',
+    yearly_goals:'Objectifs annuels',recent_completed:'Récemment terminés',upcoming_tasks:'Tâches à venir',
+    install_title:'Installer MyPlanner',install_sub:'Ajouter à votre écran d\'accueil',
+    install_yes:'📲 Installer',install_no:'Pas maintenant',dismiss:'Ignorer',
+    no_tasks:'Aucune tâche. Appuyez sur + pour en ajouter une!',no_plans:'Aucun plan. Ajoutez-en un!',no_goals:'Aucun objectif.',
+    no_records:'Aucune tâche terminée. Continuez!',delete_confirm:'Supprimer cette tâche?',
+    task_deleted:'Tâche supprimée',task_added:'Tâche ajoutée ✓',task_updated:'Tâche mise à jour ✓',
+    plan_saved:'Plan sauvegardé ✓',goal_saved:'Objectif sauvegardé ✓',deleted:'Supprimé',
+    name_required:'Le nom de la tâche est requis',title_required:'Titre requis',
+    pw_short:'Le mot de passe doit comporter au moins 6 caractères',pw_mismatch:'Les mots de passe ne correspondent pas',
+    pw_updated:'Mot de passe mis à jour ✓',name_updated:'Nom mis à jour ✓',bio_saved:'Bio sauvegardée ✓',
+    lang_saved:'Langue sauvegardée ✓',alarm_on:'Alarmes activées 🔔',alarm_off:'Alarmes désactivées',
+    link_copied:'Lien copié! Partagez avec vos amis 📤',photo_updated:'Photo mise à jour ✓',
+    planning_for:'Planification pour',show_all:'Tout afficher',
+  },
+  es:{
+    auth_sub:'Tu planificador todo en uno',sign_in:'Iniciar sesión',create_account:'Crear cuenta',
+    full_name:'Nombre completo',email:'Correo electrónico',password:'Contraseña',admin_note:'El acceso de administrador es solo para cuentas designadas.',
+    today_progress:'Progreso de hoy',total_today:'Total hoy',completed:'Completado',pending:'Pendiente',
+    todays_tasks:'Tareas de hoy',daily_tasks:'Tareas diarias',all_tasks_sub:'Todas tus tareas en detalle',
+    yearly_plan:'Plan anual',weekly_plan:'Plan semanal',plan_day_by_day:'Planifica tu semana día a día',
+    nav_home:'Inicio',nav_tasks:'Tareas',nav_yearly:'Anual',nav_plan:'Plan',nav_me:'Yo',
+    settings:'Ajustes',privacy:'Privacidad',switch_account:'Cambiar cuenta',logout:'Cerrar sesión',
+    admin_dash:'Panel de administrador',dashboard:'Panel',my_records:'Mis registros',edit_profile:'Editar perfil',
+    share_plan:'Compartir plan',sign_out:'Cerrar sesión',edit_photo:'📷 Editar',
+    new_task:'Nueva tarea',task_name:'Nombre de tarea *',task_name_ph:'¿Qué necesitas hacer?',
+    description:'Descripción',description_ph:'Más detalles…',finish_time:'Hora de finalización',
+    priority:'Prioridad',approach:'Cómo quiero abordarlo',approach_ph:'Mi plan para esta tarea…',
+    cancel:'Cancelar',save_task:'Guardar tarea',add:'Agregar',new:'Nuevo',
+    weekly_item:'Elemento semanal',day:'Día',plan_title:'Título del plan *',plan_title_ph:'¿Cuál es el plan?',
+    notes:'Notas',notes_ph:'Detalles, objetivos…',save_plan:'Guardar plan',
+    yearly_goal:'Meta anual',month:'Mes',goal_title:'Título de la meta *',
+    goal_title_ph:'ej. Lanzar sitio web, Aprender español…',details:'Detalles',details_ph:'¿Qué quieres lograr?',save_goal:'Guardar meta',
+    account:'Cuenta',add_switch_account:'Agregar / Cambiar cuenta',switch_desc:'Cierra sesión e inicia con otra cuenta.',
+    switch_add:'Cambiar / Agregar cuenta',language:'Idioma preferido',alarm_notif:'Alarma / Notificaciones',
+    alarm_label:'Recordatorios de 1 minuto',share_app_label:'Compartir la app',share_desc:'Invita a tus amigos a usar MyPlanner',
+    share_link:'📤 Compartir MyPlanner',profile_picture:'Foto de perfil',change_photo:'Cambiar foto',
+    save_name:'Guardar nombre',save_bio:'Guardar bio',bio:'Bio / Acerca de',change_password:'Cambiar contraseña',update_password:'Actualizar',
+    my_records:'Mis registros',completed_tab:'✅ Completados',all_tasks_tab:'📋 Todas las tareas',
+    privacy_title:'Privacidad',story_desc:'Tu plan diario como tarjeta compartible.',
+    share_this:'📤 Compartir este plan',copy_text:'📋 Copiar como texto',
+    total_users:'Total usuarios',total_tasks:'Total tareas',completed_tasks:'Tareas completadas',weekly_plans:'Planes semanales',
+    registered_users:'Usuarios registrados',recent_tasks:'Tareas recientes',
+    yearly_goals:'Metas anuales',recent_completed:'Recientemente completados',upcoming_tasks:'Próximas tareas',
+    install_title:'Instalar MyPlanner',install_sub:'Agregar a tu pantalla de inicio',
+    install_yes:'📲 Instalar',install_no:'Ahora no',dismiss:'Descartar',
+    no_tasks:'Sin tareas. ¡Toca + para agregar!',no_plans:'Sin planes. ¡Agrega uno!',no_goals:'Sin metas.',
+    no_records:'Sin tareas completadas. ¡Sigue adelante!',delete_confirm:'¿Eliminar esta tarea?',
+    task_deleted:'Tarea eliminada',task_added:'Tarea agregada ✓',task_updated:'Tarea actualizada ✓',
+    plan_saved:'Plan guardado ✓',goal_saved:'Meta guardada ✓',deleted:'Eliminado',
+    name_required:'El nombre de la tarea es requerido',title_required:'Título requerido',
+    pw_short:'La contraseña debe tener al menos 6 caracteres',pw_mismatch:'Las contraseñas no coinciden',
+    pw_updated:'Contraseña actualizada ✓',name_updated:'Nombre actualizado ✓',bio_saved:'Bio guardada ✓',
+    lang_saved:'Idioma guardado ✓',alarm_on:'Alarmas activadas 🔔',alarm_off:'Alarmas desactivadas',
+    link_copied:'¡Enlace copiado! Comparte con amigos 📤',photo_updated:'Foto actualizada ✓',
+    planning_for:'Planificando para',show_all:'Mostrar todo',
+  },
+  tw:{
+    auth_sub:'Wo nyinaa-mu adwuma nhyehyɛekuw',sign_in:'Wo bo',create_account:'Bue akaunti',
+    full_name:'W\'atwe din',email:'Imeyilfoo',password:'Gyinaeɛ',admin_note:'Admin kwan wɔ ho a wɔde ma wɔn a wɔhyɛ ho.',
+    today_progress:'Nnɛ kwan',total_today:'Nyinaa nnɛ',completed:'Wiei',pending:'Nte so',
+    todays_tasks:'Nnɛ adwuma',daily_tasks:'Da biara adwuma',all_tasks_sub:'Wo adwuma nyinaa ho nsɛm',
+    yearly_plan:'Afe nhyehyɛe',weekly_plan:'Nnawotwe nhyehyɛe',plan_day_by_day:'Bɛyɛ wo nnawotwe nhyehyɛe',
+    nav_home:'Fie',nav_tasks:'Adwuma',nav_yearly:'Afe',nav_plan:'Nhyehyɛe',nav_me:'Me',
+    settings:'Nhyehyɛe',privacy:'Gyinaeɛ',switch_account:'Sesa akaunti',logout:'Pue',
+    admin_dash:'Admin dashboard',dashboard:'Dashboard',my_records:'Me nkrataa',edit_profile:'Sesa me ho nsɛm',
+    share_plan:'Kyerɛw da nhyehyɛe',sign_out:'Pue',edit_photo:'📷 Sesa',
+    new_task:'Adwuma foforɔ',task_name:'Adwuma din *',task_name_ph:'Dɛn na ɛsɛ sɛ woyɛ?',
+    description:'Nkyerɛaseɛ',description_ph:'Nsɛm pii…',finish_time:'Mmerɛ a wopɛ sɛ wowiei',
+    priority:'Ahofam',approach:'Sɛnea mepɛ sɛ miyɛ no',approach_ph:'Me nhyehyɛe…',
+    cancel:'Gyae',save_task:'Sie adwuma',add:'Fa',new:'Foforɔ',
+    weekly_item:'Nnawotwe nhyehyɛe',day:'Da',plan_title:'Nhyehyɛe din *',plan_title_ph:'Nhyehyɛe bɛn na ɛwɔ hɔ?',
+    notes:'Nkrataa',notes_ph:'Nsɛm…',save_plan:'Sie nhyehyɛe',
+    yearly_goal:'Afe botaeɛ',month:'Bosome',goal_title:'Botaeɛ din *',
+    goal_title_ph:'da. Tuu website, Susu Spanish…',details:'Nsɛm pii',details_ph:'Dɛn na wopɛ sɛ wonya?',save_goal:'Sie botaeɛ',
+    account:'Akaunti',add_switch_account:'Fa / Sesa akaunti',switch_desc:'Pue na fa faako bio.',
+    switch_add:'Sesa / Fa akaunti',language:'Kasa a wopɛ',alarm_notif:'Alarm / Nkrataa',
+    alarm_label:'Dakye 1 minit reminder',share_app_label:'Kyerɛ app no',share_desc:'Frɛ wo nnipa abrɛ MyPlanner',
+    share_link:'📤 Kyerɛ MyPlanner',profile_picture:'Me foto',change_photo:'Sesa foto',
+    save_name:'Sie din',save_bio:'Sie bio',bio:'Bio / Me ho',change_password:'Sesa gyinaeɛ',update_password:'Yi maa',
+    my_records:'Me nkrataa',completed_tab:'✅ Wiei',all_tasks_tab:'📋 Adwuma nyinaa',
+    privacy_title:'Gyinaeɛ & Ahyɛde',story_desc:'Wo da nhyehyɛe sɛ card.',
+    share_this:'📤 Kyerɛ nhyehyɛe yi',copy_text:'📋 Copy sɛ kyerɛw',
+    total_users:'Users nyinaa',total_tasks:'Adwuma nyinaa',completed_tasks:'Adwuma a wowiei',weekly_plans:'Nnawotwe nhyehyɛe',
+    registered_users:'Users a wɔhyɛ',recent_tasks:'Adwuma a etwa to',
+    yearly_goals:'Afe botaeɛ',recent_completed:'Wiei a etwa to',upcoming_tasks:'Adwuma a ɛrebɛba',
+    install_title:'Fa MyPlanner',install_sub:'Fa sie wo phone so',
+    install_yes:'📲 Fa no',install_no:'Nnɛ na da',dismiss:'Gyae',
+    no_tasks:'Adwuma biara nni hɔ. Keka + na fa bi!',no_plans:'Nhyehyɛe biara nni hɔ.',no_goals:'Botaeɛ biara nni hɔ.',
+    no_records:'Adwuma biara a wowiei nni hɔ.',delete_confirm:'Popa adwuma yi?',
+    task_deleted:'Adwuma yii',task_added:'Adwuma faee ✓',task_updated:'Adwuma siesiei ✓',
+    plan_saved:'Nhyehyɛe siee ✓',goal_saved:'Botaeɛ siee ✓',deleted:'Yii',
+    name_required:'Adwuma din hia',title_required:'Din hia',
+    pw_short:'Gyinaeɛ sɛ sɛ ɛwɔ dadie 6',pw_mismatch:'Gyinaeɛ no nna hɔ',
+    pw_updated:'Gyinaeɛ siesiei ✓',name_updated:'Din siesiei ✓',bio_saved:'Bio siee ✓',
+    lang_saved:'Kasa siee ✓',alarm_on:'Alarm hyɛɛ 🔔',alarm_off:'Alarm kɔe',
+    link_copied:'Link kopi! Fa kyerɛ nnipa 📤',photo_updated:'Foto siesiei ✓',
+    planning_for:'Nhyehyɛe ma',show_all:'Kyerɛ nyinaa',
+  },
+  de:{
+    auth_sub:'Ihr All-in-One Produktivitätsplaner',sign_in:'Anmelden',create_account:'Konto erstellen',
+    full_name:'Vollständiger Name',email:'E-Mail-Adresse',password:'Passwort',admin_note:'Admin-Zugang ist nur für bestimmte Konten.',
+    today_progress:"Heutiger Fortschritt",total_today:'Gesamt heute',completed:'Abgeschlossen',pending:'Ausstehend',
+    todays_tasks:'Heutige Aufgaben',daily_tasks:'Tägliche Aufgaben',all_tasks_sub:'Alle Aufgaben mit Details',
+    yearly_plan:'Jahresplan',weekly_plan:'Wochenplan',plan_day_by_day:'Planen Sie Ihre Woche',
+    nav_home:'Start',nav_tasks:'Aufgaben',nav_yearly:'Jährlich',nav_plan:'Plan',nav_me:'Ich',
+    settings:'Einstellungen',privacy:'Datenschutz',switch_account:'Konto wechseln',logout:'Abmelden',
+    admin_dash:'Admin-Dashboard',dashboard:'Dashboard',my_records:'Meine Aufzeichnungen',edit_profile:'Profil bearbeiten',
+    share_plan:'Plan teilen',sign_out:'Abmelden',edit_photo:'📷 Bearbeiten',
+    new_task:'Neue Aufgabe',task_name:'Aufgabenname *',task_name_ph:'Was müssen Sie tun?',
+    description:'Beschreibung',description_ph:'Weitere Details…',finish_time:'Ziel-Endzeit',
+    priority:'Priorität',approach:'Wie ich vorgehen möchte',approach_ph:'Mein Plan für diese Aufgabe…',
+    cancel:'Abbrechen',save_task:'Aufgabe speichern',add:'Hinzufügen',new:'Neu',
+    weekly_item:'Wochenelement',day:'Tag',plan_title:'Plantitel *',plan_title_ph:'Was ist der Plan?',
+    notes:'Notizen',notes_ph:'Details, Ziele…',save_plan:'Plan speichern',
+    yearly_goal:'Jahresziel',month:'Monat',goal_title:'Zieltitel *',
+    goal_title_ph:'z.B. Website starten, Spanisch lernen…',details:'Details',details_ph:'Was möchten Sie erreichen?',save_goal:'Ziel speichern',
+    account:'Konto',add_switch_account:'Konto hinzufügen / wechseln',switch_desc:'Abmelden und mit anderem Konto anmelden.',
+    switch_add:'Konto wechseln',language:'Bevorzugte Sprache',alarm_notif:'Alarm / Benachrichtigungen',
+    alarm_label:'1-Minuten-Erinnerungen',share_app_label:'App teilen',share_desc:'Laden Sie Freunde zu MyPlanner ein',
+    share_link:'📤 MyPlanner teilen',profile_picture:'Profilbild',change_photo:'Foto ändern',
+    save_name:'Name speichern',save_bio:'Bio speichern',bio:'Bio / Über mich',change_password:'Passwort ändern',update_password:'Aktualisieren',
+    my_records:'Meine Aufzeichnungen',completed_tab:'✅ Abgeschlossen',all_tasks_tab:'📋 Alle Aufgaben',
+    privacy_title:'Datenschutz',story_desc:'Ihr Tagesplan als teilbare Karte.',
+    share_this:'📤 Diesen Plan teilen',copy_text:'📋 Als Text kopieren',
+    total_users:'Gesamtbenutzer',total_tasks:'Gesamtaufgaben',completed_tasks:'Abgeschlossene Aufgaben',weekly_plans:'Wochenpläne',
+    registered_users:'Registrierte Benutzer',recent_tasks:'Letzte Aufgaben',
+    yearly_goals:'Jahresziele',recent_completed:'Kürzlich abgeschlossen',upcoming_tasks:'Kommende Aufgaben',
+    install_title:'MyPlanner installieren',install_sub:'Zum Startbildschirm hinzufügen',
+    install_yes:'📲 Installieren',install_no:'Nicht jetzt',dismiss:'Schließen',
+    no_tasks:'Keine Aufgaben. Tippen Sie auf +!',no_plans:'Keine Pläne.',no_goals:'Keine Ziele.',
+    no_records:'Keine abgeschlossenen Aufgaben.',delete_confirm:'Diese Aufgabe löschen?',
+    task_deleted:'Aufgabe gelöscht',task_added:'Aufgabe hinzugefügt ✓',task_updated:'Aufgabe aktualisiert ✓',
+    plan_saved:'Plan gespeichert ✓',goal_saved:'Ziel gespeichert ✓',deleted:'Gelöscht',
+    name_required:'Aufgabenname erforderlich',title_required:'Titel erforderlich',
+    pw_short:'Passwort muss mindestens 6 Zeichen haben',pw_mismatch:'Passwörter stimmen nicht überein',
+    pw_updated:'Passwort aktualisiert ✓',name_updated:'Name aktualisiert ✓',bio_saved:'Bio gespeichert ✓',
+    lang_saved:'Sprache gespeichert ✓',alarm_on:'Alarme aktiviert 🔔',alarm_off:'Alarme deaktiviert',
+    link_copied:'Link kopiert! Mit Freunden teilen 📤',photo_updated:'Foto aktualisiert ✓',
+    planning_for:'Planung für',show_all:'Alle anzeigen',
+  },
+  pt:{nav_home:'Início',nav_tasks:'Tarefas',nav_yearly:'Anual',nav_plan:'Plano',nav_me:'Eu',sign_in:'Entrar',create_account:'Criar conta',auth_sub:'Seu planejador completo',settings:'Configurações',privacy:'Privacidade',logout:'Sair',completed:'Concluído',pending:'Pendente',total_today:'Total hoje',today_progress:'Progresso de hoje',todays_tasks:'Tarefas de hoje',daily_tasks:'Tarefas diárias',yearly_plan:'Plano anual',weekly_plan:'Plano semanal',cancel:'Cancelar',save_task:'Salvar tarefa',add:'Adicionar',new:'Novo',save_plan:'Salvar plano',save_goal:'Salvar meta',no_tasks:'Nenhuma tarefa. Toque em + para adicionar!',no_records:'Nenhuma tarefa concluída.',delete_confirm:'Excluir esta tarefa?',task_deleted:'Tarefa excluída',task_added:'Tarefa adicionada ✓',task_updated:'Tarefa atualizada ✓',plan_saved:'Plano salvo ✓',goal_saved:'Meta salva ✓',deleted:'Excluído',name_required:'Nome da tarefa obrigatório',title_required:'Título obrigatório',pw_short:'A senha deve ter pelo menos 6 caracteres',pw_mismatch:'As senhas não coincidem',pw_updated:'Senha atualizada ✓',name_updated:'Nome atualizado ✓',bio_saved:'Bio salva ✓',lang_saved:'Idioma salvo ✓',alarm_on:'Alarmes ativados 🔔',alarm_off:'Alarmes desativados',link_copied:'Link copiado! 📤',photo_updated:'Foto atualizada ✓',planning_for:'Planejando para',show_all:'Mostrar tudo',install_title:'Instalar MyPlanner',install_sub:'Adicionar à tela inicial',install_yes:'📲 Instalar',install_no:'Agora não',dismiss:'Dispensar',dashboard:'Painel',my_records:'Meus registros',edit_profile:'Editar perfil',share_plan:'Compartilhar plano',sign_out:'Sair',full_name:'Nome completo',email:'E-mail',password:'Senha',admin_note:'Acesso admin apenas para contas designadas.',all_tasks_sub:'Todas suas tarefas em detalhes',plan_day_by_day:'Planeje sua semana dia a dia',switch_account:'Trocar conta',admin_dash:'Painel admin',task_name:'Nome da tarefa *',task_name_ph:'O que você precisa fazer?',description:'Descrição',description_ph:'Mais detalhes…',finish_time:'Hora de conclusão',priority:'Prioridade',approach:'Como quero abordar',approach_ph:'Meu plano para esta tarefa…',weekly_item:'Item semanal',day:'Dia',plan_title:'Título do plano *',plan_title_ph:'Qual é o plano?',notes:'Notas',notes_ph:'Detalhes, objetivos…',yearly_goal:'Meta anual',month:'Mês',goal_title:'Título da meta *',goal_title_ph:'ex. Lançar site, Aprender espanhol…',details:'Detalhes',details_ph:'O que você quer alcançar?',account:'Conta',add_switch_account:'Adicionar / Trocar conta',switch_desc:'Saia e entre com outra conta.',switch_add:'Trocar conta',language:'Idioma preferido',alarm_notif:'Alarme / Notificações',alarm_label:'Lembretes de 1 minuto',share_app_label:'Compartilhar app',share_desc:'Convide amigos para usar o MyPlanner',share_link:'📤 Compartilhar MyPlanner',profile_picture:'Foto de perfil',change_photo:'Mudar foto',save_name:'Salvar nome',save_bio:'Salvar bio',bio:'Bio',change_password:'Mudar senha',update_password:'Atualizar',my_records:'Meus registros',completed_tab:'✅ Concluídos',all_tasks_tab:'📋 Todas as tarefas',privacy_title:'Privacidade',story_desc:'Seu plano diário como cartão.',share_this:'📤 Compartilhar plano',copy_text:'📋 Copiar como texto',total_users:'Total usuários',total_tasks:'Total tarefas',completed_tasks:'Tarefas concluídas',weekly_plans:'Planos semanais',registered_users:'Usuários registrados',recent_tasks:'Tarefas recentes',yearly_goals:'Metas anuais',recent_completed:'Recentemente concluídos',upcoming_tasks:'Próximas tarefas',no_plans:'Nenhum plano.',no_goals:'Nenhuma meta.',edit_photo:'📷 Editar',},
+  ar:{nav_home:'الرئيسية',nav_tasks:'المهام',nav_yearly:'السنوي',nav_plan:'الخطة',nav_me:'أنا',sign_in:'تسجيل الدخول',create_account:'إنشاء حساب',auth_sub:'منظمك الشامل للإنتاجية',settings:'الإعدادات',privacy:'الخصوصية',logout:'تسجيل الخروج',completed:'مكتمل',pending:'قيد الانتظار',total_today:'إجمالي اليوم',today_progress:'تقدم اليوم',todays_tasks:'مهام اليوم',daily_tasks:'المهام اليومية',yearly_plan:'الخطة السنوية',weekly_plan:'الخطة الأسبوعية',cancel:'إلغاء',save_task:'حفظ المهمة',add:'إضافة',new:'جديد',save_plan:'حفظ الخطة',save_goal:'حفظ الهدف',no_tasks:'لا توجد مهام. اضغط + لإضافة!',no_records:'لا توجد مهام مكتملة.',delete_confirm:'حذف هذه المهمة؟',task_deleted:'تم حذف المهمة',task_added:'تمت إضافة المهمة ✓',task_updated:'تم تحديث المهمة ✓',plan_saved:'تم حفظ الخطة ✓',goal_saved:'تم حفظ الهدف ✓',deleted:'تم الحذف',name_required:'اسم المهمة مطلوب',title_required:'العنوان مطلوب',pw_short:'يجب أن تكون كلمة المرور 6 أحرف على الأقل',pw_mismatch:'كلمات المرور غير متطابقة',pw_updated:'تم تحديث كلمة المرور ✓',name_updated:'تم تحديث الاسم ✓',bio_saved:'تم حفظ النبذة ✓',lang_saved:'تم حفظ اللغة ✓',alarm_on:'تم تفعيل التنبيهات 🔔',alarm_off:'تم إيقاف التنبيهات',link_copied:'تم نسخ الرابط! 📤',photo_updated:'تم تحديث الصورة ✓',planning_for:'التخطيط لـ',show_all:'عرض الكل',install_title:'تثبيت MyPlanner',install_sub:'أضف إلى شاشتك الرئيسية',install_yes:'📲 تثبيت',install_no:'ليس الآن',dismiss:'رفض',dashboard:'لوحة التحكم',my_records:'سجلاتي',edit_profile:'تعديل الملف الشخصي',share_plan:'مشاركة الخطة',sign_out:'تسجيل الخروج',full_name:'الاسم الكامل',email:'البريد الإلكتروني',password:'كلمة المرور',admin_note:'وصول المسؤول مخصص للحسابات المحددة فقط.',all_tasks_sub:'جميع مهامك بالتفاصيل',plan_day_by_day:'خطط لأسبوعك يومًا بيوم',switch_account:'تبديل الحساب',admin_dash:'لوحة المسؤول',task_name:'اسم المهمة *',task_name_ph:'ما الذي تحتاج إلى القيام به؟',description:'الوصف',description_ph:'مزيد من التفاصيل…',finish_time:'وقت الإنهاء المستهدف',priority:'الأولوية',approach:'كيف أريد التعامل معها',approach_ph:'خطتي لهذه المهمة…',weekly_item:'عنصر أسبوعي',day:'اليوم',plan_title:'عنوان الخطة *',plan_title_ph:'ما هي الخطة؟',notes:'ملاحظات',notes_ph:'تفاصيل، أهداف…',yearly_goal:'هدف سنوي',month:'الشهر',goal_title:'عنوان الهدف *',goal_title_ph:'مثال: إطلاق موقع، تعلم الإسبانية…',details:'التفاصيل',details_ph:'ما الذي تريد تحقيقه؟',account:'الحساب',add_switch_account:'إضافة / تبديل الحساب',switch_desc:'قم بتسجيل الخروج وتسجيل الدخول بحساب آخر.',switch_add:'تبديل / إضافة حساب',language:'اللغة المفضلة',alarm_notif:'التنبيه / الإشعارات',alarm_label:'تذكيرات من دقيقة واحدة',share_app_label:'مشاركة التطبيق',share_desc:'ادع أصدقاءك لاستخدام MyPlanner',share_link:'📤 مشاركة MyPlanner',profile_picture:'صورة الملف الشخصي',change_photo:'تغيير الصورة',save_name:'حفظ الاسم',save_bio:'حفظ النبذة',bio:'النبذة',change_password:'تغيير كلمة المرور',update_password:'تحديث',my_records:'سجلاتي',completed_tab:'✅ مكتملة',all_tasks_tab:'📋 جميع المهام',privacy_title:'الخصوصية والسياسة',story_desc:'خطتك اليومية كبطاقة قابلة للمشاركة.',share_this:'📤 مشاركة هذه الخطة',copy_text:'📋 نسخ كنص',total_users:'إجمالي المستخدمين',total_tasks:'إجمالي المهام',completed_tasks:'المهام المكتملة',weekly_plans:'الخطط الأسبوعية',registered_users:'المستخدمون المسجلون',recent_tasks:'المهام الأخيرة',yearly_goals:'الأهداف السنوية',recent_completed:'مكتملة مؤخراً',upcoming_tasks:'المهام القادمة',no_plans:'لا توجد خطط.',no_goals:'لا توجد أهداف.',edit_photo:'📷 تعديل',},
+  zh:{nav_home:'首页',nav_tasks:'任务',nav_yearly:'年度',nav_plan:'计划',nav_me:'我',sign_in:'登录',create_account:'创建账户',auth_sub:'您的一体化生产力规划器',settings:'设置',privacy:'隐私',logout:'退出',completed:'已完成',pending:'待完成',total_today:'今日总计',today_progress:'今日进度',todays_tasks:'今日任务',daily_tasks:'日常任务',yearly_plan:'年度计划',weekly_plan:'周计划',cancel:'取消',save_task:'保存任务',add:'添加',new:'新建',save_plan:'保存计划',save_goal:'保存目标',no_tasks:'暂无任务，点击+添加！',no_records:'暂无已完成任务。',delete_confirm:'删除此任务？',task_deleted:'任务已删除',task_added:'任务已添加 ✓',task_updated:'任务已更新 ✓',plan_saved:'计划已保存 ✓',goal_saved:'目标已保存 ✓',deleted:'已删除',name_required:'任务名称为必填项',title_required:'标题为必填项',pw_short:'密码至少需要6个字符',pw_mismatch:'密码不匹配',pw_updated:'密码已更新 ✓',name_updated:'名称已更新 ✓',bio_saved:'简介已保存 ✓',lang_saved:'语言已保存 ✓',alarm_on:'已启用提醒 🔔',alarm_off:'已禁用提醒',link_copied:'链接已复制！📤',photo_updated:'照片已更新 ✓',planning_for:'规划',show_all:'显示全部',install_title:'安装MyPlanner',install_sub:'添加到主屏幕以离线使用',install_yes:'📲 立即安装',install_no:'暂不',dismiss:'关闭',dashboard:'仪表板',my_records:'我的记录',edit_profile:'编辑资料',share_plan:'分享计划',sign_out:'退出',full_name:'全名',email:'电子邮件',password:'密码',admin_note:'管理员访问权限仅限于指定账户。',all_tasks_sub:'所有任务的完整详情',plan_day_by_day:'逐日规划您的周',switch_account:'切换账户',admin_dash:'管理员面板',task_name:'任务名称 *',task_name_ph:'您需要做什么？',description:'描述',description_ph:'更多详情…',finish_time:'目标完成时间',priority:'优先级',approach:'我的处理方式',approach_ph:'此任务的计划…',weekly_item:'周计划项目',day:'日期',plan_title:'计划标题 *',plan_title_ph:'计划是什么？',notes:'备注',notes_ph:'详情、目标…',yearly_goal:'年度目标',month:'月份',goal_title:'目标标题 *',goal_title_ph:'例如：发布网站、学习西班牙语…',details:'详情',details_ph:'您想实现什么？',account:'账户',add_switch_account:'添加/切换账户',switch_desc:'退出并使用其他账户登录。',switch_add:'切换/添加账户',language:'首选语言',alarm_notif:'提醒/通知',alarm_label:'1分钟任务提醒',share_app_label:'与朋友分享应用',share_desc:'邀请朋友使用MyPlanner',share_link:'📤 分享MyPlanner',profile_picture:'头像',change_photo:'更换照片',save_name:'保存名称',save_bio:'保存简介',bio:'简介',change_password:'修改密码',update_password:'更新',my_records:'我的记录',completed_tab:'✅ 已完成',all_tasks_tab:'📋 所有任务',privacy_title:'隐私政策',story_desc:'将您的日常计划作为可分享的卡片。',share_this:'📤 分享此计划',copy_text:'📋 复制为文本',total_users:'总用户',total_tasks:'总任务',completed_tasks:'已完成任务',weekly_plans:'周计划',registered_users:'注册用户',recent_tasks:'最近任务',yearly_goals:'年度目标',recent_completed:'最近完成',upcoming_tasks:'即将到来的任务',no_plans:'暂无计划。',no_goals:'暂无目标。',edit_photo:'📷 编辑',},
+  hi:{nav_home:'होम',nav_tasks:'कार्य',nav_yearly:'वार्षिक',nav_plan:'योजना',nav_me:'मैं',sign_in:'साइन इन',create_account:'खाता बनाएं',auth_sub:'आपका ऑल-इन-वन प्लानर',settings:'सेटिंग्स',privacy:'गोपनीयता',logout:'लॉगआउट',completed:'पूर्ण',pending:'लंबित',total_today:'आज कुल',today_progress:'आज की प्रगति',todays_tasks:'आज के कार्य',daily_tasks:'दैनिक कार्य',yearly_plan:'वार्षिक योजना',weekly_plan:'साप्ताहिक योजना',cancel:'रद्द करें',save_task:'कार्य सहेजें',add:'जोड़ें',new:'नया',save_plan:'योजना सहेजें',save_goal:'लक्ष्य सहेजें',no_tasks:'कोई कार्य नहीं। + दबाएं!',no_records:'कोई पूर्ण कार्य नहीं।',delete_confirm:'इस कार्य को हटाएं?',task_deleted:'कार्य हटाया गया',task_added:'कार्य जोड़ा गया ✓',task_updated:'कार्य अपडेट हुआ ✓',plan_saved:'योजना सहेजी ✓',goal_saved:'लक्ष्य सहेजा ✓',deleted:'हटाया गया',name_required:'कार्य का नाम आवश्यक है',title_required:'शीर्षक आवश्यक है',pw_short:'पासवर्ड कम से कम 6 अक्षर होना चाहिए',pw_mismatch:'पासवर्ड मेल नहीं खाते',pw_updated:'पासवर्ड अपडेट हुआ ✓',name_updated:'नाम अपडेट हुआ ✓',bio_saved:'बायो सहेजा ✓',lang_saved:'भाषा सहेजी ✓',alarm_on:'अलार्म चालू 🔔',alarm_off:'अलार्म बंद',link_copied:'लिंक कॉपी हुआ! 📤',photo_updated:'फोटो अपडेट हुई ✓',planning_for:'के लिए योजना',show_all:'सब दिखाएं',install_title:'MyPlanner इंस्टॉल करें',install_sub:'ऑफलाइन उपयोग के लिए होम स्क्रीन पर जोड़ें',install_yes:'📲 अभी इंस्टॉल करें',install_no:'अभी नहीं',dismiss:'बंद करें',dashboard:'डैशबोर्ड',my_records:'मेरे रिकॉर्ड',edit_profile:'प्रोफ़ाइल संपादित करें',share_plan:'दैनिक योजना शेयर करें',sign_out:'साइन आउट',full_name:'पूरा नाम',email:'ईमेल पता',password:'पासवर्ड',admin_note:'एडमिन एक्सेस केवल निर्दिष्ट खातों के लिए है।',all_tasks_sub:'आपके सभी कार्य विवरण सहित',plan_day_by_day:'अपने सप्ताह की दिन-दर-दिन योजना बनाएं',switch_account:'खाता बदलें',admin_dash:'एडमिन डैशबोर्ड',task_name:'कार्य का नाम *',task_name_ph:'आपको क्या करना है?',description:'विवरण',description_ph:'अधिक विवरण…',finish_time:'लक्ष्य समाप्ति समय',priority:'प्राथमिकता',approach:'मैं इसे कैसे करना चाहता हूं',approach_ph:'इस कार्य के लिए मेरी योजना…',weekly_item:'साप्ताहिक योजना आइटम',day:'दिन',plan_title:'योजना का शीर्षक *',plan_title_ph:'योजना क्या है?',notes:'नोट्स',notes_ph:'विवरण, लक्ष्य…',yearly_goal:'वार्षिक लक्ष्य',month:'महीना',goal_title:'लक्ष्य का शीर्षक *',goal_title_ph:'जैसे: वेबसाइट लॉन्च, स्पेनिश सीखें…',details:'विवरण',details_ph:'आप क्या हासिल करना चाहते हैं?',account:'खाता',add_switch_account:'खाता जोड़ें / बदलें',switch_desc:'लॉगआउट करें और दूसरे खाते से लॉगिन करें।',switch_add:'खाता बदलें',language:'पसंदीदा भाषा',alarm_notif:'अलार्म / सूचनाएं',alarm_label:'1-मिनट कार्य अनुस्मारक',share_app_label:'ऐप शेयर करें',share_desc:'दोस्तों को MyPlanner पर आमंत्रित करें',share_link:'📤 MyPlanner शेयर करें',profile_picture:'प्रोफ़ाइल चित्र',change_photo:'फोटो बदलें',save_name:'नाम सहेजें',save_bio:'बायो सहेजें',bio:'बायो',change_password:'पासवर्ड बदलें',update_password:'अपडेट करें',my_records:'मेरे रिकॉर्ड',completed_tab:'✅ पूर्ण',all_tasks_tab:'📋 सभी कार्य',privacy_title:'गोपनीयता नीति',story_desc:'आपकी दैनिक योजना एक शेयर करने योग्य कार्ड के रूप में।',share_this:'📤 यह योजना शेयर करें',copy_text:'📋 टेक्स्ट के रूप में कॉपी करें',total_users:'कुल उपयोगकर्ता',total_tasks:'कुल कार्य',completed_tasks:'पूर्ण कार्य',weekly_plans:'साप्ताहिक योजनाएं',registered_users:'पंजीकृत उपयोगकर्ता',recent_tasks:'हाल के कार्य',yearly_goals:'वार्षिक लक्ष्य',recent_completed:'हाल ही में पूर्ण',upcoming_tasks:'आगामी कार्य',no_plans:'कोई योजना नहीं।',no_goals:'कोई लक्ष्य नहीं।',edit_photo:'📷 संपादित करें',},
+};
+
+let currentLang='en';
+function t(key){return(T[currentLang]&&T[currentLang][key])||T.en[key]||key;}
+function applyLanguage(lang){
+  currentLang=lang;
+  localStorage.setItem('tf_lang',lang);
+  document.documentElement.lang=lang;
+  document.dir=(lang==='ar')?'rtl':'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const key=el.getAttribute('data-i18n');
+    const txt=t(key);if(txt)el.textContent=txt;
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el=>{
+    const key=el.getAttribute('data-i18n-ph');
+    const txt=t(key);if(txt)el.placeholder=txt;
+  });
+  // update auth button text
+  const btn=document.getElementById('auth-submit-btn');
+  if(btn)btn.textContent=t(authMode==='login'?'sign_in':'create_account');
+  showToast(t('lang_saved'));
+  // refresh page content
+  if(currentUser)loadPage(currentPage);
+}
+
+// ══════════════ PWA INSTALL ══════════════
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredInstallPrompt=e;
+  setTimeout(()=>document.getElementById('install-popup').classList.add('show'),3000);
+});
+function doInstall(){
+  dismissInstall();
+  if(deferredInstallPrompt){deferredInstallPrompt.prompt();deferredInstallPrompt.userChoice.then(()=>{deferredInstallPrompt=null;});}
+}
+function dismissInstall(){document.getElementById('install-popup').classList.remove('show');}
+
+// ══════════════ INIT ══════════════
+async function init(){
+  const lang=sessionStorage.getItem('tf_lang')||localStorage.getItem('tf_lang')||'en';
+  currentLang=lang;
+  document.getElementById('set-language')&&(document.getElementById('set-language').value=lang);
+  if(lang!=='en')applyLanguage(lang);
+  const saved=sessionStorage.getItem('tf_avatar')||localStorage.getItem('tf_avatar');
+  if(saved)avatarDataUrl=saved;
+  try{
+    const{data:{session}}=await sb.auth.getSession();
+    if(session?.user){currentUser=session.user;await enterApp();}
+  }catch(e){console.log('Session check skipped:',e.message);}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+// ══════════════ AUTH ══════════════
+let authMode='login';
+function switchAuthTab(mode){
+  authMode=mode;
+  document.querySelectorAll('.auth-tab').forEach((tt,i)=>tt.classList.toggle('active',(i===0&&mode==='login')||(i===1&&mode==='signup')));
+  document.getElementById('signup-name-wrap').style.display=mode==='signup'?'block':'none';
+  document.getElementById('auth-submit-btn').textContent=t(mode==='login'?'sign_in':'create_account');
+  document.getElementById('auth-err').textContent='';
+}
+async function handleAuth(){
+  const email=document.getElementById('auth-email').value.trim();
+  const password=document.getElementById('auth-password').value;
+  const errEl=document.getElementById('auth-err');
+  const btn=document.getElementById('auth-submit-btn');
+  if(!email||!password){errEl.textContent='Please fill in all fields.';return;}
+  btn.innerHTML='<span class="spinner"></span>';btn.disabled=true;
+  try{
+    let result;
+    if(authMode==='login'){result=await sb.auth.signInWithPassword({email,password});}
+    else{const name=document.getElementById('auth-name').value.trim()||email.split('@')[0];result=await sb.auth.signUp({email,password,options:{data:{full_name:name}}});}
+    if(result.error)throw result.error;
+    currentUser=result.data.user||result.data.session?.user;
+    if(!currentUser){errEl.textContent='Check your email to confirm your account.';btn.innerHTML=t(authMode==='login'?'sign_in':'create_account');btn.disabled=false;return;}
+    await enterApp();
+  }catch(e){errEl.textContent=e.message||'Authentication failed.';btn.innerHTML=t(authMode==='login'?'sign_in':'create_account');btn.disabled=false;}
+}
+async function enterApp(){
+  isAdmin=currentUser.email===ADMIN_EMAIL||currentUser.user_metadata?.role==='admin';
+  document.getElementById('auth-screen').style.display='none';
+  document.getElementById('app').classList.add('visible');
+  document.getElementById('dd-admin').style.display=isAdmin?'flex':'none';
+  document.getElementById('me-admin-row').style.display=isAdmin?'flex':'none';
+  await ensureProfile();
+  loadAlarmPref();startAlarmChecker();
+  loadPage('home');setupProfile();
+  if(currentLang!=='en'){setTimeout(()=>applyLanguage(currentLang),100);}
+}
+async function ensureProfile(){
+  try{
+    const{data}=await sb.from('profile').select('id').eq('id',currentUser.id).single();
+    if(!data)await sb.from('profile').insert({id:currentUser.id,email:currentUser.email,full_name:currentUser.user_metadata?.full_name||currentUser.email.split('@')[0],role:isAdmin?'admin':'user'});
+  }catch(e){}
+}
+async function logout(){closeDropdown();await sb.auth.signOut();location.reload();}
+function switchAccount(){closeDropdown();logout();}
+
+// ══════════════ NAV ══════════════
+function goPage(page){
+  currentPage=page;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  document.getElementById('nav-'+page).classList.add('active');
+  loadPage(page);closeDropdown();
+}
+function loadPage(page){
+  if(page==='home')loadHome();
+  else if(page==='tasks')loadAllTasks();
+  else if(page==='monthly')loadMonthly();
+  else if(page==='yearly')loadYearly();
+  else if(page==='plan')loadWeekly();
+  else if(page==='me')setupProfile();
+}
+
+// ══════════════ HOME ══════════════
+async function loadHome(){
+  const today=new Date();const dateStr=today.toISOString().split('T')[0];
+  document.getElementById('today-date-label').textContent=today.toLocaleDateString(currentLang==='ar'?'ar-SA':currentLang==='zh'?'zh-CN':currentLang==='hi'?'hi-IN':'en',{weekday:'long',month:'long',day:'numeric'});
+  document.getElementById('progress-date').textContent=dateStr;
+  console.log('Loading tasks for user:',currentUser?.id,'date:',dateStr);
+  const{data:tasks,error}=await sb.from('tasks').select('*').eq('user_id',currentUser.id).eq('task_date',dateStr).order('created_at');
+  console.log('Loaded tasks:',tasks,'error:',error);
+  if(error){showToast('Error loading: '+error.message);console.error('Load tasks error:',error);}
+  allTasks=tasks||[];
+  console.log('Total tasks loaded:',allTasks.length);
+  const done=allTasks.filter(tt=>tt.completed).length,total=allTasks.length,pct=total?Math.round((done/total)*100):0;
+  document.getElementById('ring-pct').textContent=pct+'%';
+  document.getElementById('progress-text').textContent=`${done} / ${total} ${t('completed').toLowerCase()}`;
+  document.getElementById('stat-total').textContent=total;
+  document.getElementById('stat-done').textContent=done;
+  document.getElementById('stat-pending').textContent=total-done;
+  const circ=2*Math.PI*33;
+  document.getElementById('progress-ring').style.strokeDashoffset=circ-(circ*pct/100);
+  renderTaskList(allTasks,'home-tasks-list',false);
+}
+
+// ══════════════ TASKS ══════════════
+async function loadAllTasks(){
+  const{data:tasks}=await sb.from('tasks').select('*').eq('user_id',currentUser.id).order('task_date',{ascending:false}).order('created_at',{ascending:false});
+  allTasks=tasks||[];renderTaskList(allTasks,'all-tasks-list',true);
+}
+function renderTaskList(tasks,containerId,showDate=false){
+  const el=document.getElementById(containerId);
+  if(!tasks.length){el.innerHTML=`<div class="empty"><div class="empty-icon">📝</div><div class="empty-text">${t('no_tasks')}</div></div>`;return;}
+  el.innerHTML=tasks.map(tt=>`
+    <div class="card">
+      <div class="card-row">
+        <div class="card-check ${tt.completed?'done':''}" onclick="toggleTask('${tt.id}',${tt.completed})"></div>
+        <div class="card-info">
+          <div class="card-title ${tt.completed?'done':''}">${escHtml(tt.title)}</div>
+          ${tt.description?`<div style="font-size:.88rem;color:var(--text2);margin-top:5px;font-weight:500">${escHtml(tt.description)}</div>`:''}
+          <div class="card-meta">
+            ${tt.finish_time?`<span class="badge badge-time">⏰ ${tt.finish_time}</span>`:''}
+            ${tt.priority?`<span class="badge badge-pri">${priEmoji(tt.priority)} ${cap(tt.priority)}</span>`:''}
+            ${tt.completed?`<span class="badge badge-done">✓ ${t('completed')}</span>`:`<span class="badge badge-pending">${t('pending')}</span>`}
+            ${showDate&&tt.task_date?`<span class="badge" style="background:rgba(249,115,22,.08);color:var(--text3)">${tt.task_date}</span>`:''}
+            ${tt.finish_time&&!tt.completed?`<span class="badge" style="background:rgba(245,158,11,.12);color:var(--warn)">🔔</span>`:''}
+          </div>
+          ${tt.approach?`<div style="font-size:.82rem;color:var(--text3);margin-top:7px;font-style:italic;font-weight:600">📌 ${escHtml(tt.approach)}</div>`:''}
+        </div>
+      </div>
+      <div class="card-actions">
+        <button class="act-btn act-edit" onclick="editTask('${tt.id}')"> ${t('edit_profile').split(' ')[0]}</button>
+        <button class="act-btn act-delete" onclick="deleteTask('${tt.id}')"> ${t('deleted')}</button>
+      </div>
+    </div>`).join('');
+}
+async function toggleTask(id,current){await sb.from('tasks').update({completed:!current,completed_at:!current?new Date().toISOString():null}).eq('id',id);loadPage(currentPage);}
+async function deleteTask(id){if(!confirm(t('delete_confirm')))return;await sb.from('tasks').delete().eq('id',id);showToast(t('task_deleted'));loadPage(currentPage);}
+function editTask(id){
+  const tt=allTasks.find(x=>x.id===id);if(!tt)return;
+  editingTaskId=id;
+  document.getElementById('t-name').value=tt.title;document.getElementById('t-desc').value=tt.description||'';
+  document.getElementById('t-time').value=tt.finish_time||'';document.getElementById('t-pri').value=tt.priority||'medium';
+  document.getElementById('t-approach').value=tt.approach||'';
+  document.getElementById('task-modal-title').textContent=t('new_task').replace('New','Edit');
+  document.getElementById('task-modal-overlay').classList.add('open');
+}
+function openTaskModal(){editingTaskId=null;['t-name','t-desc','t-approach'].forEach(id=>document.getElementById(id).value='');document.getElementById('t-time').value='';document.getElementById('t-pri').value='medium';document.getElementById('task-modal-title').textContent=t('new_task');document.getElementById('task-modal-overlay').classList.add('open');}
+function closeTaskModal(){document.getElementById('task-modal-overlay').classList.remove('open');}
+async function saveTask(){
+  const title=document.getElementById('t-name').value.trim();
+  if(!title){showToast(t('name_required'));return;}
+  console.log('Saving task, currentUser:',currentUser?.id);
+  const today=new Date().toISOString().split('T')[0];
+  const payload={title,description:document.getElementById('t-desc').value.trim(),finish_time:document.getElementById('t-time').value||null,priority:document.getElementById('t-pri').value,approach:document.getElementById('t-approach').value.trim(),user_id:currentUser.id,task_date:today};
+  if(editingTaskId){
+    const{error}=await sb.from('tasks').update(payload).eq('id',editingTaskId);
+    if(error){console.error('Update error:',error);showToast('Error: '+error.message);return;}
+    showToast(t('task_updated'));
+  }else{
+    payload.completed=false;
+    console.log('Inserting task with payload:',payload);
+    const{error,data}=await sb.from('tasks').insert(payload).select();
+    console.log('Insert result:',error,data);
+    if(error){console.error('Insert error:',error);showToast('Error: '+error.message);return;}
+    showToast(t('task_added'));
+  }
+  closeTaskModal();loadPage(currentPage);
+}
+
+// ══════════════ ALARM (1 MINUTE) ══════════════
+function loadAlarmPref(){document.getElementById('toggle-alarm').checked=localStorage.getItem('tf_alarm')!=='off';}
+function saveAlarmPref(){const on=document.getElementById('toggle-alarm').checked;localStorage.setItem('tf_alarm',on?'on':'off');showToast(on?t('alarm_on'):t('alarm_off'));}
+function startAlarmChecker(){if(alarmIntervalId)clearInterval(alarmIntervalId);alarmIntervalId=setInterval(checkAlarms,15000);checkAlarms();}
+async function checkAlarms(){
+  if(localStorage.getItem('tf_alarm')==='off'||!currentUser)return;
+  const today=new Date().toISOString().split('T')[0];
+  const{data:tasks}=await sb.from('tasks').select('id,title,finish_time,completed').eq('user_id',currentUser.id).eq('task_date',today).eq('completed',false);
+  if(!tasks||!tasks.length)return;
+  const now=new Date();
+  for(const tt of tasks){
+    if(!tt.finish_time||firedAlarms.has(tt.id))continue;
+    const[h,m]=tt.finish_time.split(':').map(Number);
+    const taskTime=new Date(now);taskTime.setHours(h,m,0,0);
+    const diffMin=(taskTime-now)/60000;
+    // Ring when 0.5 to 1.5 minutes remain = 1-minute warning
+    if(diffMin>=0.5&&diffMin<=1.5){firedAlarms.add(tt.id);triggerAlarm(tt.title,tt.finish_time);break;}
+  }
+}
+function triggerAlarm(taskTitle,time){
+  try{
+    const ctx=new(window.AudioContext||window.webkitAudioContext)();
+    for(let i=0;i<4;i++){
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.connect(gain);gain.connect(ctx.destination);
+      osc.frequency.value=i%2===0?880:1100;osc.type='sine';
+      gain.gain.setValueAtTime(0.5,ctx.currentTime+i*0.35);
+      gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+i*0.35+0.28);
+      osc.start(ctx.currentTime+i*0.35);osc.stop(ctx.currentTime+i*0.35+0.3);
+    }
+  }catch(e){}
+  document.getElementById('alarm-msg').textContent=`⏰ 1 min left! "${taskTitle}" due at ${time}`;
+  document.getElementById('alarm-banner').classList.add('show');
+  setTimeout(()=>document.getElementById('alarm-banner').classList.remove('show'),12000);
+  if('Notification' in window&&Notification.permission==='granted'){new Notification('MyPlanner 🔔',{body:`1 minute left: "${taskTitle}" due at ${time}`});}
+  else if(Notification&&Notification.permission!=='denied'){Notification.requestPermission();}
+}
+function dismissAlarm(){document.getElementById('alarm-banner').classList.remove('show');}
+
+// ══════════════ WEEKLY ══════════════
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+function loadWeekly(){
+  if(!selectedDay)selectedDay=DAYS[new Date().getDay()===0?6:new Date().getDay()-1];
+  document.getElementById('week-days-row').innerHTML=DAYS.map(d=>`<div class="day-pill ${d===selectedDay?'active':''}" onclick="selectDay('${d}')"><div class="day-name">${d.slice(0,3).toUpperCase()}</div><div class="day-num">${d.slice(0,1)}</div></div>`).join('');
+  loadWeeklyItems();
+}
+function selectDay(day){selectedDay=day;loadWeekly();}
+async function loadWeeklyItems(){
+  const{data}=await sb.from('weekly_plan').select('*').eq('user_id',currentUser.id).eq('day_of_week',selectedDay).order('created_at');
+  const el=document.getElementById('weekly-items-list');
+  if(!data?.length){el.innerHTML=`<div class="empty"><div class="empty-icon">📅</div><div class="empty-text">${t('no_plans')}</div></div>`;return;}
+  el.innerHTML=data.map(p=>`<div class="card"><div class="card-title">${escHtml(p.title)}</div>${p.notes?`<div style="font-size:.88rem;color:var(--text2);margin-top:6px;font-weight:500">${escHtml(p.notes)}</div>`:''}<div class="card-actions"><button class="act-btn act-delete" onclick="deleteWeekly('${p.id}')">🗑 ${t('deleted')}</button></div></div>`).join('');
+}
+function openWeeklyModal(){document.getElementById('w-day').value=selectedDay;document.getElementById('w-title').value='';document.getElementById('w-notes').value='';document.getElementById('weekly-modal-overlay').classList.add('open');}
+function closeWeeklyModal(){document.getElementById('weekly-modal-overlay').classList.remove('open');}
+async function saveWeekly(){
+  const title=document.getElementById('w-title').value.trim();if(!title){showToast(t('title_required'));return;}
+  await sb.from('weekly_plan').insert({title,notes:document.getElementById('w-notes').value.trim(),day_of_week:document.getElementById('w-day').value,user_id:currentUser.id});
+  showToast(t('plan_saved'));closeWeeklyModal();loadWeeklyItems();
+}
+async function deleteWeekly(id){await sb.from('weekly_plan').delete().eq('id',id);showToast(t('deleted'));loadWeeklyItems();}
+
+// ══════════════ MONTHLY ══════════════
+async function loadMonthly(){
+  const d=new Date();
+  const monthName=MONTHS[d.getMonth()];
+  const year=d.getFullYear();
+  document.getElementById('monthly-year-label').textContent=`${monthName} ${year}`;
+  const{data}=await sb.from('monthly_plan').select('*').eq('user_id',currentUser.id).eq('month',monthName).eq('year',year).order('created_at');
+  const el=document.getElementById('monthly-items-list');
+  if(!data?.length){el.innerHTML=`<div class="empty"><div class="empty-icon">📅</div><div class="empty-text">${t('no_plans')}</div></div>`;return;}
+  el.innerHTML=data.map(p=>`<div class="card"><div class="card-title">${escHtml(p.title)}</div>${p.notes?`<div style="font-size:.88rem;color:var(--text2);margin-top:6px;font-weight:500">${escHtml(p.notes)}</div>`:''}<div class="card-actions"><button class="act-btn act-delete" onclick="deleteMonthly('${p.id}')">🗑 ${t('deleted')}</button></div></div>`).join('');
+}
+function openMonthlyModal(){
+  document.getElementById('m-title').value='';
+  document.getElementById('m-notes').value='';
+  document.getElementById('monthly-modal-overlay').classList.add('open');
+}
+function closeMonthlyModal(){document.getElementById('monthly-modal-overlay').classList.remove('open');}
+async function saveMonthly(){
+  const title=document.getElementById('m-title').value.trim();
+  if(!title){showToast(t('title_required'));return;}
+  const d=new Date();
+  await sb.from('monthly_plan').insert({title,notes:document.getElementById('m-notes').value.trim(),month:MONTHS[d.getMonth()],year:d.getFullYear(),user_id:currentUser.id});
+  showToast(t('plan_saved'));closeMonthlyModal();loadMonthly();
+}
+async function deleteMonthly(id){await sb.from('monthly_plan').delete().eq('id',id);showToast(t('deleted'));loadMonthly();}
+
+// ══════════════ YEARLY ══════════════
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+async function loadYearly(){
+  const year=new Date().getFullYear();
+  document.getElementById('yearly-year-label').textContent=`${t('planning_for')} ${year}`;
+  const{data}=await sb.from('yearly_plan').select('*').eq('user_id',currentUser.id).eq('year',year).order('created_at');
+  const plans=data||[];
+  document.getElementById('months-grid').innerHTML=MONTHS.map(m=>{const count=plans.filter(p=>p.month===m).length;return`<div class="month-box ${count?'has-plan':''}" onclick="filterYearlyMonth('${m}')"><div class="m-name">${m.slice(0,3)}</div><div class="m-count">${count?count+' goal'+(count>1?'s':''):'–'}</div></div>`;}).join('');
+  const filtered=selectedMonth?plans.filter(p=>p.month===selectedMonth):plans;
+  const el=document.getElementById('yearly-items-list');
+  el.innerHTML=selectedMonth?`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.05rem">${selectedMonth}</div><span onclick="filterYearlyMonth('')" style="font-size:.88rem;color:var(--accent);cursor:pointer;font-weight:700">${t('show_all')}</span></div>`:'';
+  if(!filtered.length){el.innerHTML+=`<div class="empty"><div class="empty-icon">🎯</div><div class="empty-text">${t('no_goals')}</div></div>`;return;}
+  el.innerHTML+=filtered.map(p=>`<div class="card"><div class="card-meta" style="margin-bottom:7px"><span class="badge badge-time">${p.month}</span></div><div class="card-title">${escHtml(p.title)}</div>${p.notes?`<div style="font-size:.88rem;color:var(--text2);margin-top:6px;font-weight:500">${escHtml(p.notes)}</div>`:''}<div class="card-actions"><button class="act-btn act-delete" onclick="deleteYearly('${p.id}')">🗑 ${t('deleted')}</button></div></div>`).join('');
+}
+function filterYearlyMonth(m){selectedMonth=m;loadYearly();}
+function openYearlyModal(){if(selectedMonth)document.getElementById('y-month').value=selectedMonth;document.getElementById('y-title').value='';document.getElementById('y-notes').value='';document.getElementById('yearly-modal-overlay').classList.add('open');}
+function closeYearlyModal(){document.getElementById('yearly-modal-overlay').classList.remove('open');}
+async function saveYearly(){
+  const title=document.getElementById('y-title').value.trim();if(!title){showToast(t('title_required'));return;}
+  await sb.from('yearly_plan').insert({title,notes:document.getElementById('y-notes').value.trim(),month:document.getElementById('y-month').value,year:new Date().getFullYear(),user_id:currentUser.id});
+  showToast(t('goal_saved'));closeYearlyModal();loadYearly();
+}
+async function deleteYearly(id){await sb.from('yearly_plan').delete().eq('id',id);showToast(t('deleted'));loadYearly();}
+
+// ══════════════ PROFILE ══════════════
+async function setupProfile(){
+  if(!currentUser)return;
+  // Fetch latest profile from DB
+  let dbName=currentUser.user_metadata?.full_name||currentUser.email.split('@')[0];
+  try{
+    const{data:prof}=await sb.from('profile').select('full_name,bio,avatar_url').eq('id',currentUser.id).single();
+    if(prof?.full_name)dbName=prof.full_name;
+    if(prof?.avatar_url&&!avatarDataUrl)avatarDataUrl=prof.avatar_url;
+  }catch(e){}
+  const initials=dbName.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  const avatarEl=document.getElementById('me-avatar');
+  if(avatarDataUrl){avatarEl.innerHTML=`<img src="${avatarDataUrl}" alt="avatar"><div class="avatar-edit-badge">${t('edit_photo')}</div>`;}
+  else{avatarEl.innerHTML=`<span id="me-initials">${initials}</span><div class="avatar-edit-badge">${t('edit_photo')}</div>`;}
+  document.getElementById('me-name').textContent=dbName;
+  document.getElementById('me-email').textContent=currentUser.email;
+  document.getElementById('me-admin-badge').style.display=isAdmin?'inline-flex':'none';
+  document.getElementById('me-admin-row').style.display=isAdmin?'flex':'none';
+}
+function triggerAvatarUpload(){document.getElementById('avatar-file-input').click();}
+function handleAvatarChange(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    avatarDataUrl=ev.target.result;
+    localStorage.setItem('tf_avatar',avatarDataUrl);
+    setupProfile();updateSettingsAvatar();updateEpAvatar();
+    showToast(t('photo_updated'));
+  };
+  reader.readAsDataURL(file);
+}
+function updateSettingsAvatar(){
+  const el=document.getElementById('settings-avatar-preview');if(!el)return;
+  const name=currentUser?.user_metadata?.full_name||currentUser?.email?.split('@')[0]||'?';
+  const initials=name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  if(avatarDataUrl){el.innerHTML=`<img src="${avatarDataUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;}
+  else{el.textContent=initials;}
+}
+function updateEpAvatar(){
+  const el=document.getElementById('ep-avatar');if(!el)return;
+  const name=currentUser?.user_metadata?.full_name||currentUser?.email?.split('@')[0]||'?';
+  const initials=name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  if(avatarDataUrl){el.innerHTML=`<img src="${avatarDataUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"><div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.4);font-size:.52rem;padding:4px;text-align:center;color:#fff;font-weight:700">${t('edit_photo')}</div>`;}
+  else{el.innerHTML=`<span id="ep-initials">${initials}</span><div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.4);font-size:.52rem;padding:4px;text-align:center;color:#fff;font-weight:700">${t('edit_photo')}</div>`;}
+}
+
+// ══════════════ EDIT PROFILE ══════════════
+async function openEditProfilePage(){
+  document.getElementById('edit-profile-overlay').classList.add('open');
+  updateEpAvatar();
+  try{
+    const{data:prof}=await sb.from('profile').select('full_name,bio').eq('id',currentUser.id).single();
+    document.getElementById('ep-name').value=prof?.full_name||currentUser.user_metadata?.full_name||currentUser.email.split('@')[0];
+    document.getElementById('ep-bio').value=prof?.bio||'';
+  }catch(e){document.getElementById('ep-name').value=currentUser.user_metadata?.full_name||currentUser.email.split('@')[0];}
+}
+function closeEditProfilePage(){document.getElementById('edit-profile-overlay').classList.remove('open');}
+async function saveProfileName(){
+  const name=document.getElementById('ep-name').value.trim();
+  if(!name){showToast(t('title_required'));return;}
+  await sb.from('profile').update({full_name:name}).eq('id',currentUser.id);
+  await sb.auth.updateUser({data:{full_name:name}});
+  currentUser.user_metadata={...currentUser.user_metadata,full_name:name};
+  showToast(t('name_updated'));setupProfile();
+}
+async function saveProfileBio(){
+  const bio=document.getElementById('ep-bio').value.trim();
+  await sb.from('profile').update({bio}).eq('id',currentUser.id);
+  showToast(t('bio_saved'));
+}
+async function changePassword(){
+  const np=document.getElementById('ep-new-pw').value,cp=document.getElementById('ep-confirm-pw').value;
+  if(!np||np.length<6){showToast(t('pw_short'));return;}
+  if(np!==cp){showToast(t('pw_mismatch'));return;}
+  const{error}=await sb.auth.updateUser({password:np});
+  if(error){showToast('Error: '+error.message);return;}
+  document.getElementById('ep-new-pw').value='';document.getElementById('ep-confirm-pw').value='';
+  showToast(t('pw_updated'));
+}
+
+// ══════════════ DASHBOARD (ALL USERS) ══════════════
+async function openDashboardPage(){
+  document.getElementById('dashboard-overlay').classList.add('open');
+  const[{count:tCount},{count:dCount},{data:upcoming},{data:recent},{count:gCount}]=await Promise.all([
+    sb.from('tasks').select('*',{count:'exact',head:true}).eq('user_id',currentUser.id),
+    sb.from('tasks').select('*',{count:'exact',head:true}).eq('user_id',currentUser.id).eq('completed',true),
+    sb.from('tasks').select('*').eq('user_id',currentUser.id).eq('completed',false).order('task_date').limit(5),
+    sb.from('tasks').select('*').eq('user_id',currentUser.id).eq('completed',true).order('completed_at',{ascending:false}).limit(5),
+    sb.from('yearly_plan').select('*',{count:'exact',head:true}).eq('user_id',currentUser.id),
+  ]);
+  document.getElementById('dash-total').textContent=tCount||0;
+  document.getElementById('dash-done').textContent=dCount||0;
+  document.getElementById('dash-pending').textContent=(tCount||0)-(dCount||0);
+  document.getElementById('dash-goals').textContent=gCount||0;
+  const recEl=document.getElementById('dash-recent-list');
+  recEl.innerHTML=(recent||[]).map(tt=>`<div class="record-card"><div class="rec-icon" style="background:rgba(34,197,94,.1)">✅</div><div><div class="rec-title">${escHtml(tt.title)}</div><div class="rec-date">${tt.task_date}</div></div></div>`).join('')||`<div class="empty-text" style="padding:12px;color:var(--text2)">${t('no_records')}</div>`;
+  const upEl=document.getElementById('dash-upcoming-list');
+  upEl.innerHTML=(upcoming||[]).map(tt=>`<div class="record-card"><div class="rec-icon" style="background:rgba(249,115,22,.1)">📝</div><div><div class="rec-title">${escHtml(tt.title)}</div><div class="rec-date">${tt.task_date}${tt.finish_time?' · ⏰'+tt.finish_time:''}</div></div></div>`).join('')||`<div class="empty-text" style="padding:12px;color:var(--text2)">${t('no_tasks')}</div>`;
+}
+function closeDashboardPage(){document.getElementById('dashboard-overlay').classList.remove('open');}
+
+// ══════════════ RECORDS ══════════════
+function openRecordsPage(){document.getElementById('records-overlay').classList.add('open');loadRecords();}
+function closeRecordsPage(){document.getElementById('records-overlay').classList.remove('open');}
+function switchRecordTab(tab){
+  recordTab=tab;
+  const dBtn=document.getElementById('rec-tab-done'),aBtn=document.getElementById('rec-tab-all');
+  dBtn.style.cssText=tab==='done'?`background:var(--accent);color:#fff;border:none;box-shadow:var(--shadow)`:`background:transparent;color:var(--text2);border:1.5px solid var(--border);box-shadow:none`;
+  aBtn.style.cssText=tab==='all'?`background:var(--accent);color:#fff;border:none;box-shadow:var(--shadow)`:`background:transparent;color:var(--text2);border:1.5px solid var(--border);box-shadow:none`;
+  loadRecords();
+}
+async function loadRecords(){
+  let q=sb.from('tasks').select('*').eq('user_id',currentUser.id).order('completed_at',{ascending:false}).order('created_at',{ascending:false});
+  if(recordTab==='done')q=q.eq('completed',true);
+  const{data}=await q;
+  const el=document.getElementById('records-list');
+  if(!data?.length){el.innerHTML=`<div class="empty"><div class="empty-icon">${recordTab==='done'?'🏆':'📋'}</div><div class="empty-text">${recordTab==='done'?t('no_records'):t('no_tasks')}</div></div>`;return;}
+  el.innerHTML=data.map(tt=>`
+    <div class="record-card">
+      <div class="rec-icon" style="background:${tt.completed?'rgba(34,197,94,.1)':'rgba(249,115,22,.08)'}">${tt.completed?'✅':'📝'}</div>
+      <div style="flex:1">
+        <div class="rec-title">${escHtml(tt.title)}</div>
+        <div class="rec-date">${tt.task_date}${tt.completed_at?' · '+new Date(tt.completed_at).toLocaleDateString('en',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):''}</div>
+        <div class="card-meta" style="margin-top:5px">
+          ${tt.priority?`<span class="badge badge-pri" style="font-size:.72rem">${priEmoji(tt.priority)} ${cap(tt.priority)}</span>`:''}
+          ${tt.finish_time?`<span class="badge badge-time" style="font-size:.72rem">⏰ ${tt.finish_time}</span>`:''}
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+// ══════════════ SETTINGS ══════════════
+function openSettingsPage(){
+  closeDropdown();
+  document.getElementById('settings-overlay').classList.add('open');
+  document.getElementById('set-name-display').textContent=currentUser?.user_metadata?.full_name||currentUser?.email?.split('@')[0]||'';
+  document.getElementById('set-email-display').textContent=currentUser?.email||'';
+  document.getElementById('set-language').value=currentLang;
+  updateSettingsAvatar();
+}
+function closeSettingsPage(){document.getElementById('settings-overlay').classList.remove('open');}
+function shareApp(){
+  const url=window.location.href;
+  if(navigator.share){navigator.share({title:'MyPlanner – Personal Planner',text:'Check out MyPlanner, my favourite productivity app!',url});}
+  else{navigator.clipboard.writeText(url).then(()=>showToast(t('link_copied')));}
+}
+
+// ══════════════ STORY ══════════════
+async function openStoryPage(){
+  closeDropdown();document.getElementById('story-overlay').classList.add('open');
+  const today=new Date();const dateStr=today.toISOString().split('T')[0];
+  const name=currentUser?.user_metadata?.full_name||currentUser?.email?.split('@')[0]||'';
+  document.getElementById('story-card-date').textContent=today.toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  document.getElementById('story-card-name').textContent=name+"'s Daily Plan";
+  const{data:tasks}=await sb.from('tasks').select('*').eq('user_id',currentUser.id).eq('task_date',dateStr).order('created_at').limit(6);
+  const ts=tasks||[];const done=ts.filter(x=>x.completed).length;
+  document.getElementById('story-card-count').textContent=`${done}/${ts.length} ${t('completed').toLowerCase()}`;
+  document.getElementById('story-card-tasks').innerHTML=ts.map(tk=>`<div class="story-task-item"><span>${tk.completed?'✅':'⬜'}</span><span>${escHtml(tk.title)}</span>${tk.finish_time?`<span style="opacity:.5;font-size:.72rem">· ${tk.finish_time}</span>`:''}</div>`).join('');
+}
+function closeStoryPage(){document.getElementById('story-overlay').classList.remove('open');}
+function buildStoryText(){
+  const date=document.getElementById('story-card-date').textContent;
+  const name=document.getElementById('story-card-name').textContent;
+  const count=document.getElementById('story-card-count').textContent;
+  const items=[...document.querySelectorAll('#story-card-tasks .story-task-item')].map(el=>el.textContent.trim()).join('\n');
+  return`${name}\n${date}\n${count}\n\n${items}\n\n— Shared via MyPlanner`;
+}
+function shareStory(){const text=buildStoryText();if(navigator.share){navigator.share({title:"My Daily Plan – MyPlanner",text});}else{navigator.clipboard.writeText(text).then(()=>showToast(t('link_copied')));}}
+function copyStoryText(){navigator.clipboard.writeText(buildStoryText()).then(()=>showToast(t('link_copied')));}
+
+// ══════════════ PRIVACY ══════════════
+function openPrivacyPage(){closeDropdown();document.getElementById('privacy-overlay').classList.add('open');}
+function closePrivacyPage(){document.getElementById('privacy-overlay').classList.remove('open');}
+
+// ══════════════ ADMIN ══════════════
+async function openAdmin(){
+  closeDropdown();if(!isAdmin){showToast('Admin access denied');return;}
+  document.getElementById('admin-overlay').classList.add('open');await loadAdminData();
+}
+function closeAdmin(){document.getElementById('admin-overlay').classList.remove('open');}
+async function loadAdminData(){
+  const[{count:uCount},{count:tCount},{count:dCount},{count:pCount}]=await Promise.all([
+    sb.from('profile').select('*',{count:'exact',head:true}),
+    sb.from('tasks').select('*',{count:'exact',head:true}),
+    sb.from('tasks').select('*',{count:'exact',head:true}).eq('completed',true),
+    sb.from('weekly_plan').select('*',{count:'exact',head:true}),
+  ]);
+  document.getElementById('adm-users').textContent=uCount||0;document.getElementById('adm-tasks').textContent=tCount||0;
+  document.getElementById('adm-done').textContent=dCount||0;document.getElementById('adm-plans').textContent=pCount||0;
+  const{data:users}=await sb.from('profile').select('*').order('created_at',{ascending:false}).limit(20);
+  document.getElementById('admin-users-list').innerHTML=(users||[]).map(u=>{
+    const init=(u.full_name||u.email||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+    return`<div class="user-row"><div class="user-av">${init}</div><div class="user-info"><div class="u-name">${u.full_name||'–'}</div><div class="u-joined">${u.email} · ${new Date(u.created_at).toLocaleDateString()}</div></div><span class="user-role ${u.role==='admin'?'badge-pri badge':'badge-pending badge'}" style="padding:3px 9px;border-radius:7px;font-size:.72rem;font-weight:700">${u.role||'user'}</span></div>`;
+  }).join('')||'<p style="padding:16px;color:var(--text2);font-weight:600">No profiles found.</p>';
+  const{data:tasks}=await sb.from('tasks').select('*,profiles(email,full_name)').order('created_at',{ascending:false}).limit(15);
+  document.getElementById('admin-tasks-list').innerHTML=(tasks||[]).map(tt=>`<div class="record-card"><div class="rec-icon" style="background:${tt.completed?'rgba(34,197,94,.1)':'rgba(249,115,22,.08)'}">${tt.completed?'✅':'📝'}</div><div><div class="rec-title">${escHtml(tt.title)}</div><div class="rec-date">${tt.profiles?.full_name||tt.profiles?.email||'Unknown'} · ${tt.task_date}</div></div></div>`).join('')||'<p style="color:var(--text2);padding:16px;font-size:.9rem">No tasks.</p>';
+}
+
+// ══════════════ DROPDOWN ══════════════
+function toggleDropdown(){document.getElementById('main-dropdown').classList.toggle('open');}
+function closeDropdown(){document.getElementById('main-dropdown').classList.remove('open');}
+document.addEventListener('click',e=>{if(!e.target.closest('#menu-btn')&&!e.target.closest('#main-dropdown'))closeDropdown();});
+
+// ══════════════ TOAST ══════════════
+function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2500);}
+
+// ══════════════ UTILS ══════════════
+function escHtml(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function cap(s){return s?s[0].toUpperCase()+s.slice(1):'';}
+function priEmoji(p){return{low:'🟢',medium:'🟡',high:'🔴'}[p]||'';}
+['task-modal-overlay','weekly-modal-overlay','yearly-modal-overlay'].forEach(id=>{document.getElementById(id).addEventListener('click',function(e){if(e.target===this)this.classList.remove('open');});});
+
+// ══════════════ ADD bio COLUMN NOTE ══════════════
+// Run in Supabase SQL Editor:
+// ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bio TEXT;
+// ALTER TABLE profiles ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+
+init();
+</script>
+</body>
+</html>
